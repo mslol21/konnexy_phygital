@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Experimente a placa | Konnexy Tag</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1019;color:#f4f7ff;font:1rem/1.5 system-ui,sans-serif}main,header{max-width:1120px;margin:auto;padding:24px}header{border-bottom:1px solid #293648}header a{color:inherit;text-decoration:none;font-weight:750}article{display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:36px;min-height:68vh}h1{font-size:clamp(2.6rem,6vw,5rem);letter-spacing:-.06em;line-height:1;margin:0}p{color:#c3cfdf;max-width:44ch}button{font:inherit;cursor:pointer;border:1px solid #57657a;color:inherit;border-radius:12px;background:#182433;padding:12px 18px;min-height:46px}button:focus-visible,a:focus-visible{outline:3px solid #fcd665;outline-offset:4px}button:active{transform:scale(.98)}#start{background:#abcfff;color:#101b2c;border:0;font-weight:700}.stage{aspect-ratio:1.24;position:relative;background:radial-gradient(ellipse at 50% 65%,#344c68,#152436 64%,#101925);border:1px solid #293c54;border-radius:24px;display:grid;place-items:center;overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%}.fallback{background:#121820;color:white;padding:32px 20px;border:5px solid #468cf3;border-radius:15px;text-align:center;transform:rotate(-7deg)}#menu{border-top:1px solid #354458;padding:20px 0}#menu h2{margin:0 0 12px}.actions{display:flex;gap:10px;flex-wrap:wrap}#answer{min-height:3em}@media(max-width:720px){article{grid-template-columns:1fr;gap:20px;padding:24px 0}header,main{padding:16px}.stage{max-height:340px;width:100%}}@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style></head><body><header><a href="/">← Konnexy Tag</a></header><main><article><div><h1>Um toque na placa.</h1><p>Experimente o que seu cliente vê ao aproximar o celular da Konnexy Tag no balcão.</p><button id="start" aria-controls="menu" aria-expanded="false">Simular aproximação</button></div><div class="stage" role="img" aria-label="Modelo ilustrativo da placa de balcão Konnexy Tag preta com borda azul e um celular ao lado"><div class="fallback">Konnexy Tag<br><small>Aproxime seu celular</small></div></div></article>
+<section id="menu" hidden><h2 tabindex="-1">O que deseja fazer?</h2><div class="actions"><button data-action="google">Avaliar no Google</button><button data-action="whatsapp">WhatsApp</button><button data-action="pix">Pix</button></div><p id="answer" aria-live="polite">Escolha uma opção para testar a experiência.</p></section></main>
+<script src="./gsap.js"></script><script src="./three.js"></script><script>
+const stage = document.querySelector('.stage');
+const start = document.querySelector('#start');
+const menu = document.querySelector('#menu');
+let animatePhone;
+function buildScene() {
+  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true});
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36,1,.1,50);
+  camera.position.set(0,1.55,7.6); camera.lookAt(0,.22,0);
+  const plaque = new THREE.Group(); scene.add(plaque);
+  plaque.position.x = -.5; plaque.rotation.y = -.22;
+  function box(parent,w,h,d,color,x,y,z) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.48}));
+    mesh.position.set(x,y,z); parent.add(mesh); return mesh;
+  }
+  box(plaque,2.55,.16,1.12,0x151c26,0,-1.12,.10);
+  box(plaque,2.32,2.55,.14,0x3188ff,0,.16,0);
+  const label = document.createElement('canvas'); label.width=512; label.height=576;
+  const ctx=label.getContext('2d');ctx.fillStyle='#111922';ctx.fillRect(0,0,512,576);ctx.fillStyle='#77b8ff';ctx.font='bold 42px sans-serif';ctx.fillText('NFC',40,80);ctx.fillStyle='white';ctx.font='bold 68px sans-serif';ctx.fillText('Konnexy',40,310);ctx.fillText('Tag',40,385);ctx.font='28px sans-serif';ctx.fillText('Aproxime seu celular',40,513);
+  const texture = new THREE.CanvasTexture(label);texture.colorSpace=THREE.SRGBColorSpace;
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(2.21,2.43),new THREE.MeshBasicMaterial({map:texture}));face.position.set(0,.16,.074);plaque.add(face);
+  const phone=new THREE.Group();scene.add(phone);phone.position.set(1.59,-.12,1);phone.rotation.set(-.1,-.35,-.12);
+  box(phone,.77,1.48,.11,0x384455,0,0,0);box(phone,.69,1.36,.02,0x416997,0,0,.065);box(phone,.23,.045,.015,0x101820,0,.6,.084);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x8eabd9,2.5));const key=new THREE.DirectionalLight(0xffffff,2);key.position.set(3,5,4);scene.add(key);
+  function draw(){renderer.render(scene,camera)}
+  function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();draw()}
+  resize();stage.append(renderer.domElement);stage.querySelector('.fallback').hidden=true;new ResizeObserver(resize).observe(stage);
+  animatePhone=(done)=>{gsap.timeline({onUpdate:draw,onComplete:done}).set(phone.position,{x:1.59,y:-.12}).to(phone.position,{x:.38,y:.3,duration:.65,ease:'power2.inOut'});};
+}
+try{buildScene()}catch{ /* Keep the illustrated plate and the interactive menu available. */ }
+start.onclick=()=>{start.disabled=true;function reveal(){menu.hidden=false;start.disabled=false;start.textContent='Testar novamente';start.setAttribute('aria-expanded','true');document.querySelector('#answer').textContent='Escolha uma opção para testar a experiência.';menu.querySelector('h2').focus()}
+  if(animatePhone && window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches)animatePhone(reveal);else reveal();
+};
+const messages={google:'Na sua placa, esta opção abre a página de avaliação do estabelecimento no Google.',whatsapp:'Na sua placa, esta opção abre uma conversa com a loja no WhatsApp.',pix:'Na sua placa, o cliente pode copiar a chave Pix cadastrada pela loja.'};
+menu.addEventListener('click',event=>{const action=event.target.dataset.action;if(action)document.querySelector('#answer').textContent=messages[action]});
+</script></body></html>
