@@ -2,8 +2,8 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Experimente a placa | Konnexy Tag</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1019;color:#f4f7ff;font:1rem/1.5 system-ui,sans-serif}main,header{max-width:1120px;margin:auto;padding:24px}header{border-bottom:1px solid #293648}header a{color:inherit;text-decoration:none;font-weight:750}article{display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:36px;min-height:68vh}h1{font-size:clamp(2.6rem,6vw,5rem);letter-spacing:-.06em;line-height:1;margin:0}p{color:#c3cfdf;max-width:44ch}button{font:inherit;cursor:pointer;border:1px solid #57657a;color:inherit;border-radius:12px;background:#182433;padding:12px 18px;min-height:46px}button:focus-visible,a:focus-visible{outline:3px solid #fcd665;outline-offset:4px}button:active{transform:scale(.98)}#start{background:#abcfff;color:#101b2c;border:0;font-weight:700}.stage{aspect-ratio:1.24;position:relative;background:radial-gradient(ellipse at 50% 65%,#344c68,#152436 64%,#101925);border:1px solid #293c54;border-radius:24px;display:grid;place-items:center;overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%}.fallback{background:#121820;color:white;padding:32px 20px;border:5px solid #468cf3;border-radius:15px;text-align:center;transform:rotate(-7deg)}#menu{border-top:1px solid #354458;padding:20px 0}#menu h2{margin:0 0 12px}.actions{display:flex;gap:10px;flex-wrap:wrap}#answer{min-height:3em}@media(max-width:720px){article{grid-template-columns:1fr;gap:20px;padding:24px 0}header,main{padding:16px}.stage{max-height:340px;width:100%}}@media(prefers-reduced-motion:reduce){button:active{transform:none}}
-</style></head><body><header><a href="/">← Konnexy Tag</a></header><main><article><div><h1>Um toque na placa.</h1><p>Experimente o que seu cliente vê ao aproximar o celular da Konnexy Tag no balcão.</p><button id="start" aria-controls="menu" aria-expanded="false">Simular aproximação</button></div><div class="stage" role="img" aria-label="Modelo ilustrativo da placa de balcão Konnexy Tag preta com borda azul e um celular ao lado"><div class="fallback">Konnexy Tag<br><small>Aproxime seu celular</small></div></div></article>
-<section id="menu" hidden><h2 tabindex="-1">O que deseja fazer?</h2><div class="actions"><button data-action="google">Avaliar no Google</button><button data-action="whatsapp">WhatsApp</button><button data-action="pix">Pix</button></div><p id="answer" aria-live="polite">Escolha uma opção para testar a experiência.</p></section></main>
+dialog#menu{width:min(92vw,460px);max-height:85dvh;border:1px solid #51627a;border-radius:18px;padding:24px;color:#f4f7ff;background:#142132}dialog::backdrop{background:#020814bc}#menu form{text-align:right}#menu h2{margin:12px 0}#answer{margin-top:18px}#answer button,#answer input{margin:5px 0}#answer input{width:100%;padding:10px}button[aria-pressed=true]{background:#abcfff;color:#101b2c}</style></head><body><header><a href="/">← Konnexy Tag</a></header><main><article><div><h1>Um toque na placa.</h1><p>Experimente o que seu cliente vê ao aproximar o celular da Konnexy Tag no balcão.</p><button id="start" aria-controls="menu" aria-expanded="false">Simular aproximação</button></div><div class="stage" role="img" aria-label="Modelo ilustrativo da placa de balcão Konnexy Tag preta com borda azul e um celular ao lado"><div class="fallback">Konnexy Tag<br><small>Aproxime seu celular</small></div></div></article>
+<dialog id="menu" aria-labelledby="title"><form method="dialog"><button aria-label="Fechar demonstração">Fechar</button></form><h2 id="title">O que deseja fazer?</h2><div class="actions"><button data-action="google">Avaliar no Google</button><button data-action="whatsapp">WhatsApp</button><button data-action="pix">Pix</button></div><div id="answer" aria-live="polite"></div></dialog></main>
 <script src="./gsap.js"></script><script src="./three.js"></script><script>
 const stage = document.querySelector('.stage');
 const start = document.querySelector('#start');
@@ -35,9 +35,51 @@ function buildScene() {
   animatePhone=(done)=>{gsap.timeline({onUpdate:draw,onComplete:done}).set(phone.position,{x:1.59,y:-.12}).to(phone.position,{x:.38,y:.3,duration:.65,ease:'power2.inOut'});};
 }
 try{buildScene()}catch{ /* Keep the illustrated plate and the interactive menu available. */ }
-start.onclick=()=>{start.disabled=true;function reveal(){menu.hidden=false;start.disabled=false;start.textContent='Testar novamente';start.setAttribute('aria-expanded','true');document.querySelector('#answer').textContent='Escolha uma opção para testar a experiência.';menu.querySelector('h2').focus()}
-  if(animatePhone && window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches)animatePhone(reveal);else reveal();
+const answer = document.querySelector('#answer');
+const screens = {
+  google: '<p>Avaliação de exemplo. Escolha uma nota para experimentar.</p><div id="stars"></div>',
+  whatsapp: '<p>Prévia da conversa com a loja</p><label>Mensagem de exemplo<input value="Olá! Gostaria de saber mais sobre a loja."></label><button id="send">Simular envio</button>',
+  pix: '<p>Copie a chave ilustrativa para testar.</p><input aria-label="Chave de exemplo" readonly value="CHAVE-DEMONSTRACAO"><button id="copy">Copiar chave de exemplo</button>'
 };
-const messages={google:'Na sua placa, esta opção abre a página de avaliação do estabelecimento no Google.',whatsapp:'Na sua placa, esta opção abre uma conversa com a loja no WhatsApp.',pix:'Na sua placa, o cliente pode copiar a chave Pix cadastrada pela loja.'};
-menu.addEventListener('click',event=>{const action=event.target.dataset.action;if(action)document.querySelector('#answer').textContent=messages[action]});
+menu.addEventListener('close', () => {
+  start.setAttribute('aria-expanded','false');
+  start.focus();
+});
+start.onclick = () => {
+  start.disabled = true;
+  function reveal() {
+    start.disabled = false;
+    start.textContent = 'Testar novamente';
+    start.setAttribute('aria-expanded','true');
+    menu.querySelectorAll('[data-action]').forEach(button => button.removeAttribute('aria-pressed'));
+    answer.textContent = 'Demonstração da experiência do cliente.';
+    menu.showModal();
+    menu.querySelector('[data-action]').focus();
+  }
+  if (animatePhone && window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) animatePhone(reveal);
+  else reveal();
+};
+menu.addEventListener('click', async event => {
+  const action = event.target.dataset.action;
+  if (Object.hasOwn(screens, action)) {
+    menu.querySelectorAll('[data-action]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.action === action)));
+    answer.innerHTML = screens[action];
+    if (action === 'google') {
+      for (let n = 1; n <= 5; n++) {
+        const button = document.createElement('button');
+        button.textContent = n + ' ★';
+        button.onclick = () => { answer.textContent = 'Você escolheu ' + n + ' de 5 estrelas nesta simulação.'; };
+        answer.querySelector('#stars').append(button);
+      }
+    }
+  } else if (event.target.id === 'send') {
+    const message = answer.querySelector('input').value.trim();
+    if (message) answer.textContent = 'Mensagem simulada: ' + message;
+    else answer.querySelector('input').focus();
+  } else if (event.target.id === 'copy') {
+    const field = answer.querySelector('input');
+    try { await navigator.clipboard.writeText(field.value); event.target.textContent = 'Chave de exemplo copiada'; }
+    catch { field.select(); event.target.textContent = 'Selecione e copie a chave'; }
+  }
+});
 </script></body></html>
