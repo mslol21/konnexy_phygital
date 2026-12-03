@@ -77,7 +77,7 @@ export default function HomePage() {
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <a href="/experiencia/index.html" className="text-xs sm:text-sm font-semibold text-amber-300 hover:underline">Testar a placa</a>
+            <a href="https://tag.konnexy.com.br/r/lojaodoscelulares?src=nfc" className="text-xs sm:text-sm font-semibold text-amber-300 hover:underline">Testar a placa</a>
             <Link
               href="/login"
               className="rounded-xl border border-zinc-700/80 bg-zinc-900/90 px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-zinc-200 hover:bg-zinc-800 hover:text-white transition"
