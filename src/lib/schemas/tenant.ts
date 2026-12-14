@@ -1,3 +1,4 @@
+import { menuAssetPath } from '@/lib/menu-document';
 import { z } from 'zod';
 import { isDemoSlug } from '@/lib/demo-tenants';
 const text = (max: number) => z.string().trim().max(max);
@@ -30,7 +31,7 @@ const configSchemas = {
   whatsapp_direct: z.object({ phone: text(20).regex(/^\+?[0-9]*$/), default_message: text(1000).optional(), button_label: text(80).optional() }),
   pix_facil: z.object({ pix_key: text(200), pix_key_type: z.enum(['cpf','cnpj','email','phone','evp']), beneficiary_name: text(120), city: text(60).optional() }),
   wifi_facil: z.object({ ssid: text(64), password: text(128).optional(), encryption: z.enum(['WPA','WEP','nopass']) }),
-  cardapio_link: z.object({ url: webUrl, mode: z.enum(['pdf','external']).optional(), button_label: text(80).optional() }),
+  cardapio_link: z.object({ url: z.union([text(2048).regex(menuAssetPath), webUrl.transform(url => url ? new URL(url).href : '')]), mode: z.enum(['pdf','external']).optional(), button_label: text(80).optional() }).refine(cfg => !menuAssetPath.test(cfg.url) || cfg.mode === 'pdf', 'Selecione Documento PDF para usar o anexo.'),
   catalogo_produtos: z.object({ items: z.array(z.object({ id: text(80), title: text(120), description: text(500).optional(), price: text(50), image_url: imageUrl, badge: text(60).optional() })).max(50) }),
   social_links: z.object({ instagram: webUrl.optional(), tiktok: webUrl.optional(), facebook: webUrl.optional(), youtube: webUrl.optional(), announcement_url: webUrl.optional(), announcement_text: text(300).optional() }),
   site_institucional: z.object({ url: webUrl, label: text(80), subtitle: text(300).optional() }),

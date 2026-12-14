@@ -5,6 +5,7 @@ import { query } from '@/lib/db';
 import { AccessError } from '@/lib/auth/session';
 import { assertSameOrigin, readJson, apiError } from '@/lib/api';
 import { saveTenantSchema } from '@/lib/schemas/tenant';
+import { menuAssetPath } from '@/lib/menu-document';
 import { PLAN_LIMITS } from '@/lib/auth/rbac';
 
 export async function PUT(req:NextRequest,context:{params:Promise<{id:string}>}) {
@@ -20,6 +21,12 @@ export async function PUT(req:NextRequest,context:{params:Promise<{id:string}>})
     const modules = input.modules;
     if (modules.filter(m=>m.is_active).length > limits.maxActiveModules)
       throw new AccessError(400,'Quantidade de módulos excede o plano.');
+    const menu = modules.find(mod => mod.module_type === 'cardapio_link');
+    const assetId = menuAssetPath.exec(String(menu?.config_data && 'url' in menu.config_data ? menu.config_data.url : ''))?.[1];
+    if (assetId) {
+      const assets = await query("SELECT id FROM public.tenant_assets WHERE id=$1 AND tenant_id=$2 AND mime='application/pdf'", [assetId,id]);
+      if (!assets.length) throw new AccessError(400, 'Selecione um PDF desta loja.');
+    }
     const tenant = {
       ...input.tenant, status:role==='super_admin' ? input.tenant.status || current.status : current.status,
       plan_tier:plan,mrr_cents:role==='super_admin' && plan!==current.plan_tier ? limits.monthlyPriceCents : current.mrr_cents

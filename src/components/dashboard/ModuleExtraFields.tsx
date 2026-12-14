@@ -1,13 +1,15 @@
 'use client';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { uploadTenantImage } from '@/lib/managed-client';
+import { menuAssetPath, menuPdfLimit } from '@/lib/menu-document';
+import { uploadMenuPdf, uploadTenantImage } from '@/lib/managed-client';
 import { compressLogoToBlob } from '@/lib/images';
 import type { TenantModule, CatalogItem } from '@/types/phygital';
 
 interface Props {
   module: TenantModule;
   tenantId: string;
+  onPdfUpload: (busy: boolean) => void;
   onChange: (config: Record<string, any>) => void;
 }
 const cls='w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100';
@@ -17,7 +19,7 @@ function Field({label,value,onChange,placeholder,type='text'}: {
   return <label className="block space-y-1"><span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">{label}</span>
     <input type={type} value={value} placeholder={placeholder} onChange={e=>onChange(e.target.value)} className={cls}/></label>;
 }
-export function ModuleExtraFields({module,tenantId,onChange}:Props){
+export function ModuleExtraFields({module,tenantId,onChange,onPdfUpload}:Props){
   const c=module.config_data || {};
   const [uploading,setUploading]=useState<string|null>(null);
   const set=(k:string,v:unknown)=>onChange({...c,[k]:v});
@@ -51,12 +53,30 @@ export function ModuleExtraFields({module,tenantId,onChange}:Props){
       <p className="text-xs text-amber-700 dark:text-amber-300">Use somente uma rede separada de convidados. O QR contém a senha em texto codificado e pode ser lido por qualquer visitante.</p>
     </div>;
     case 'cardapio_link':return <div className="grid gap-3">
-      <Field label="URL HTTPS do PDF ou cardápio" value={c.url||''} placeholder="https://..." onChange={v=>set('url',v)}/>
-      <Field label="Texto do botão" value={c.button_label||''} onChange={v=>set('button_label',v)}/>
       <label className="block space-y-1"><span className="text-xs font-semibold">Tipo de destino</span>
-        <select value={c.mode||'external'} onChange={e=>set('mode',e.target.value)} className={cls}>
+        <select value={c.mode||'external'} onChange={e=>onChange({...c, mode:e.target.value,
+          url:menuAssetPath.test(c.url||'') ? '' : c.url || ''})} className={cls}>
           <option value="external">Cardápio ou site externo</option><option value="pdf">Documento PDF</option>
         </select></label>
+      {c.mode==='pdf' && <label className="grid gap-1 text-xs font-semibold">
+        {uploading==='pdf' ? 'Enviando PDF…' : menuAssetPath.test(c.url||'') ? 'PDF anexado · Substituir arquivo (até 4 MB)' : 'Anexar PDF (até 4 MB)'}
+        <input type="file" accept=".pdf,application/pdf" className={cls} onChange={async e=>{
+          const file=e.target.files?.[0];
+          e.target.value='';
+          if(!file)return;
+          if(file.size>menuPdfLimit){toast.error('O PDF deve ter até 4 MB.');return;}
+          onPdfUpload(true);
+          setUploading('pdf');
+          try {
+            set('url',await uploadMenuPdf(tenantId,file));
+            toast.success('PDF anexado. Salve o módulo para publicar.');
+          } catch(error){toast.error(error instanceof Error ? error.message : 'Falha ao enviar o PDF.');}
+          finally {setUploading(null);onPdfUpload(false);}
+        }}/>
+      </label>}
+      <Field label={c.mode==='pdf' ? 'Ou use um link HTTPS para o PDF' : 'Link HTTPS do cardápio ou site'}
+        value={menuAssetPath.test(c.url||'') ? '' : c.url||''} placeholder="https://..." onChange={v=>set('url',v)}/>
+      <Field label="Texto do botão" value={c.button_label||''} onChange={v=>set('button_label',v)}/>
     </div>;
     case 'catalogo_produtos':{
       const items:CatalogItem[]=c.items||[];

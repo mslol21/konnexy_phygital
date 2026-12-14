@@ -51,7 +51,6 @@ interface BentoModulesGridProps {
 
 type DrawerState =
   | { type: 'wifi'; title: string; cfg: WifiFacilConfig }
-  | { type: 'cardapio'; title: string; cfg: CardapioLinkConfig }
   | { type: 'catalogo'; title: string; cfg: CatalogoProdutosConfig }
   | { type: 'pix'; title: string; cfg: PixFacilConfig }
   | null;
@@ -318,18 +317,14 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
               const cfg = (mod.config_data || {}) as CardapioLinkConfig;
               const serviceBrand = resolveServiceBrandByNicho(tenant.nicho);
               return (
-                <motion.button
+                <motion.a
                   key={mod.id}
-                  type="button"
+                  href={cfg.url}
+                  data-module-type="cardapio_link"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() =>
-                    setActiveDrawer({
-                      type: 'cardapio',
-                      title: mod.title || cfg.button_label || 'Cardápio Digital',
-                      cfg
-                    })
-                  }
                   className="col-span-2 text-left block"
                 >
                   <NeonGradientCard
@@ -349,13 +344,13 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                           {mod.title || cfg.button_label || 'Cardápio & Carta de Serviços'}
                         </h3>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                          Toque para abrir visualização rápida
+                          {cfg.button_label || (cfg.mode === 'pdf' ? 'Abrir PDF' : 'Abrir cardápio')}
                         </p>
                       </div>
                     </div>
                     <ChevronRight style={{ position: 'relative', zIndex: 2 }} className="h-4 w-4 text-zinc-400" />
                   </NeonGradientCard>
-                </motion.button>
+                </motion.a>
               );
             }
 
@@ -737,22 +732,6 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                 </div>
               )}
 
-              {/* Conteúdo: CARDÁPIO PDF / LINK */}
-              {activeDrawer.type === 'cardapio' && (
-                <div className="mt-5 space-y-4 text-center">
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Acesse o cardápio digital atualizado diretamente no seu navegador.
-                  </p>
-                  <a
-                    href={activeDrawer.cfg.url || '#'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 py-3 text-xs font-bold text-white dark:text-zinc-900"
-                  >
-                    Abrir Cardápio Completo <ExternalLink className="h-4 w-4" />
-                  </a>
-                </div>
-              )}
             </motion.div>
           </div>
         )}

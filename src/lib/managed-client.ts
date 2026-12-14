@@ -22,3 +22,10 @@ export async function uploadTenantImage(id: string, file: Blob): Promise<string>
   const data = await request(`/api/manage/tenants/${id}/image`, { method: 'POST', body: form });
   return data.url;
 }
+
+export async function uploadMenuPdf(id: string, file: File): Promise<string> {
+  const form = new FormData();
+  form.set('file', file);
+  const data = await request(`/api/manage/tenants/${id}/pdf`, { method: 'POST', body: form });
+  return data.url;
+}
