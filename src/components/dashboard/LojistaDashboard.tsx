@@ -76,7 +76,7 @@ const MODULE_META: Record<
   },
   cardapio_link: {
     label: 'Cardápio / Carta de Serviços em PDF ou Link',
-    description: 'Abertura fluida em Drawer inferior ou cardápio externo.',
+    description: 'Anexe um PDF ou cadastre o link do cardápio.',
     upsellBadge: '+ R$ 14,90/mês'
   },
   catalogo_produtos: {
@@ -102,6 +102,7 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
   const requestedSlug = searchParams.get('tenant') || Object.keys(initialRecords)[0];
 
   const [isDark, setIsDark] = useState(true);
+  const [sendingPdf, setSendingPdf] = useState(false);
   const [saving, setSaving] = useState(false);
   const [allTenantsMap, setAllTenantsMap] = useState<Record<string, TenantFullRecord>>(
     initialRecords
@@ -232,7 +233,7 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
   const totalReviews = tenantProfile.google_clicks_30d ?? 0;
 
   return (
-    <fieldset disabled={saving} className={isDark ? 'dark min-w-0' : 'min-w-0'}>
+    <fieldset disabled={saving || sendingPdf} className={isDark ? 'dark min-w-0' : 'min-w-0'}>
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 transition-colors duration-300 p-3 sm:p-6 lg:p-8 pb-28 md:pb-12">
         <div className="mx-auto max-w-6xl space-y-6">
           {/* =================================================================
@@ -985,6 +986,7 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
                             )}
 
                             <ModuleExtraFields
+                              onPdfUpload={setSendingPdf}
                               module={mod}
                               tenantId={tenantProfile.id}
                               onChange={config => setModules(prev => prev.map(m => m.id === mod.id ? { ...m, config_data: config } : m))}
