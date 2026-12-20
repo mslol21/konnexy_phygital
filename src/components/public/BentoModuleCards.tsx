@@ -209,13 +209,13 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                   }
                   role="button"
                   tabIndex={0}
-                  className="col-span-1 cursor-pointer flex"
+                  className="col-span-full w-full min-w-0 cursor-pointer flex"
                 >
                   <NeonGradientCard
                     borderSize={1.5}
                     borderRadius={20}
                     neonColors={{ firstColor: '#32BCAD', secondColor: '#0ea5e9' }}
-                    className="flex-1 flex"
+                    className="flex-1 flex min-w-0"
                     innerClassName="relative overflow-hidden flex flex-col justify-between p-4 bg-white/95 dark:bg-zinc-900/95 h-full"
                   >
                     <BrandCardBackground brand="pix" size={105} opacity={0.18} />
@@ -244,7 +244,7 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                       <h3 className="text-xs font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                         {mod.title || 'Pix Rápido'}
                       </h3>
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <p className="mt-0.5 break-all font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                         {cfg.pix_key}
                       </p>
                       <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#32BCAD]">
@@ -275,13 +275,13 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                       cfg
                     });
                   }}
-                  className="col-span-1 text-left flex"
+                  className="col-span-full w-full min-w-0 text-left flex"
                 >
                   <NeonGradientCard
                     borderSize={1.5}
                     borderRadius={20}
                     neonColors={{ firstColor: '#0ea5e9', secondColor: '#6366f1' }}
-                    className="flex-1 flex"
+                    className="flex-1 flex min-w-0"
                     innerClassName="relative overflow-hidden flex flex-col justify-between p-4 bg-white/95 dark:bg-zinc-900/95 h-full"
                   >
                     <BrandCardBackground brand="wifi" size={105} opacity={0.18} />
@@ -296,7 +296,7 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                     </div>
 
                     <div style={{ position: 'relative', zIndex: 2 }} className="mt-3 w-full">
-                      <h3 className="text-xs font-bold tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
+                      <h3 className="text-xs font-bold tracking-tight text-zinc-900 dark:text-zinc-100 break-words">
                         {cfg.ssid || 'Wi-Fi Clientes'}
                       </h3>
                       <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
