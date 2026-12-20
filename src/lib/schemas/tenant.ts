@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { staticPixPayload } from '@/lib/pix';
 import { isDemoSlug } from '@/lib/demo-tenants';
 const text = (max: number) => z.string().trim().max(max);
 const webUrl = text(2048).refine(value => {
@@ -29,7 +30,7 @@ const configSchemas = {
   google_reviews: z.object({ tags: z.array(text(45)).max(10).optional(), subtitle: text(300).optional() }),
   whatsapp_direct: z.object({ phone: text(20).regex(/^\+?[0-9]*$/), default_message: text(1000).optional(), button_label: text(80).optional() }),
   pix_facil: z.object({ pix_key: text(200), pix_key_type: z.enum(['cpf','cnpj','email','phone','evp']), beneficiary_name: text(120), city: text(60).optional() }),
-  wifi_facil: z.object({ ssid: text(64), password: text(128).optional(), encryption: z.enum(['WPA','WEP','nopass']) }),
+  wifi_facil: z.object({ ssid: z.string().refine(v => new TextEncoder().encode(v).length <= 32, 'SSID deve ter até 32 bytes.'), password: z.string().max(128).optional(), encryption: z.enum(['WPA','WEP','nopass']) }),
   cardapio_link: z.object({ url: webUrl, mode: z.enum(['pdf','external']).optional(), button_label: text(80).optional() }),
   catalogo_produtos: z.object({ items: z.array(z.object({ id: text(80), title: text(120), description: text(500).optional(), price: text(50), image_url: imageUrl, badge: text(60).optional() })).max(50) }),
   social_links: z.object({ instagram: webUrl.optional(), tiktok: webUrl.optional(), facebook: webUrl.optional(), youtube: webUrl.optional(), announcement_url: webUrl.optional(), announcement_text: text(300).optional() }),
@@ -53,6 +54,9 @@ export const moduleSchema = z.object({
       message = 'Informe o WhatsApp de atendimento.';
     if (mod.module_type === 'pix_facil' && (!String(cfg.pix_key || '').trim() || !String(cfg.beneficiary_name || '').trim()))
       message = 'Informe a chave Pix e o nome do favorecido.';
+    if (mod.module_type === 'pix_facil' && !message) {
+      try { staticPixPayload(cfg as Parameters<typeof staticPixPayload>[0]); } catch { message = 'Confira a chave Pix e os dados do favorecido.'; }
+    }
     if (mod.module_type === 'wifi_facil' && (!String(cfg.ssid || '').trim() || (cfg.encryption !== 'nopass' && !String(cfg.password || ''))))
       message = 'Informe a rede de convidados e sua senha.';
     if (mod.module_type === 'cardapio_link' && !String(cfg.url || '').trim())
