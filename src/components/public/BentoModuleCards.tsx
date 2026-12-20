@@ -679,6 +679,8 @@ export function BentoModulesGrid({ tenant, modules, demo = false, accessSource }
                       dangerouslySetInnerHTML={{ __html: drawerQrSvg }}
                     />
                   )}
+                  {!qrError && drawerQrSvg && <button type="button" className="w-full rounded-xl bg-teal-500 py-3 text-xs font-bold text-zinc-950" onClick={()=>{try{void handleCopyText(staticPixPayload(activeDrawer.cfg),'drawer-pix','Código Pix copiado! Abra seu banco e selecione Pix Copia e Cola.');}catch{toast.error('Não foi possível gerar o código Pix.');}}}>Copiar código Pix Copia e Cola</button>}
+                  <p className="text-xs text-zinc-500">Abra seu aplicativo bancário, escolha Pix Copia e Cola e confira o favorecido antes de confirmar.</p>
                   <p className="text-xs text-zinc-500">
                     Favorecido:{' '}
                     <strong className="text-zinc-900 dark:text-zinc-100">
