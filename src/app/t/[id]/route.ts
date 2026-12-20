@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPublicTenant } from '@/lib/tenants';
-import { query } from '@/lib/db';
 import { apiError } from '@/lib/api';
 import type { AccessSource } from '@/types/phygital';
 
@@ -45,27 +44,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     const rawSource = req.nextUrl.searchParams.get('src');
     const source: AccessSource = rawSource === 'nfc' ? 'nfc' : rawSource === 'qr' ? 'qr' : 'direct';
 
-    // 2. Telemetria server-side não bloqueante para contagem precisa de aproximações físicas
-    if (!record.demo && record.tenant?.id) {
-      const tenantId = record.tenant.id;
-      void (async () => {
-        try {
-          await query(
-            `INSERT INTO public.analytics_events (id, tenant_id, source, event_type, metadata)
-             VALUES ($1::uuid, $2::uuid, $3::public.access_source_enum, 'page_view', $4::jsonb)
-             ON CONFLICT (id) DO NOTHING`,
-            [
-              crypto.randomUUID(),
-              tenantId,
-              source,
-              JSON.stringify({ routed_via: 'phygital_tag', tag_id: tagIdentifier })
-            ]
-          );
-        } catch {
-          // Falhas de telemetria nunca devem impedir o redirecionamento do cliente final
-        }
-      })();
-    }
+    // Page views are recorded only by the public profile after rendering.
 
     // 3. Redirecionamento 307 com Cache-Control estrito para evitar cache permanente de slug
     const destinationUrl = new URL(`/r/${encodeURIComponent(record.tenant.slug)}`, req.url);
