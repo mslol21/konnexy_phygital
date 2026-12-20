@@ -16,7 +16,8 @@ export async function GET(_req:NextRequest,context:{params:Promise<{assetId:stri
     if(!rows.length)return new NextResponse(null,{status:404});
     return new NextResponse(new Uint8Array(Buffer.from(rows[0].image_b64,'base64')),{headers:{
       'Content-Type':rows[0].mime,'Cache-Control':'public, max-age=3600',
-      'X-Content-Type-Options':'nosniff'
+      'X-Content-Type-Options':'nosniff',
+      ...(rows[0].mime==='application/pdf'?{'Content-Disposition':'attachment; filename="cardapio.pdf"','Content-Security-Policy':"sandbox; default-src 'none'"}:{})
     }});
   }catch(error){return apiError(error);}
 }
