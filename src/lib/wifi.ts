@@ -30,14 +30,14 @@ export function unescapeWifiField(value: string): string {
  * Formato padrão: `WIFI:T:WPA;S:MinhaRede;P:MinhaSenha;;`
  */
 export function buildWifiPayload(options: WifiPayloadOptions | WifiFacilConfig): string {
-  const ssid = (options.ssid || '').trim();
-  if (!ssid) {
-    throw new Error('O nome da rede Wi-Fi (SSID) é obrigatório.');
+  const ssid = (options.ssid || '');
+  if (!ssid || new TextEncoder().encode(ssid).length > 32) {
+    throw new Error('Informe um SSID de 1 a 32 bytes.');
   }
 
   const encryption = options.encryption || 'WPA';
   const isNoPass = encryption === 'nopass';
-  const password = isNoPass ? '' : (options.password || '').trim();
+  const password = isNoPass ? '' : (options.password || '');
 
   if (!isNoPass && !password) {
     throw new Error(`A senha é obrigatória para redes com criptografia ${encryption}.`);
