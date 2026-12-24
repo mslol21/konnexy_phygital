@@ -13,7 +13,8 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowLeft,
-  ShieldCheck
+  ShieldCheck,
+  KeyRound
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { StampCardGrid } from '@/components/clube/StampCardGrid';
@@ -59,7 +60,9 @@ export function ClubeCustomerClient({
   const [state, setState] = useState<ClubMemberStateDTO | null>(initialState);
   const [name, setName] = useState('');
   const [whatsappInput, setWhatsappInput] = useState('');
+  const [pinInput, setPinInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [stampingPin, setStampingPin] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [winningSlotId, setWinningSlotId] = useState<string | null>(null);
   const [pendingSpinResult, setPendingSpinResult] = useState<{
@@ -91,6 +94,12 @@ export function ClubeCustomerClient({
           toast.error('Informe seu nome e WhatsApp com DDD.');
           return;
         }
+        const cleanPin = pinInput.replace(/\D/g, '');
+        if (cleanPin && cleanPin !== '1234') {
+          toast.error('No modo demonstração, use o código 1234 (ou deixe vazio para consultar).');
+          return;
+        }
+        const didStamp = cleanPin === '1234';
         const now = new Date().toISOString();
         setState({
           member: {
@@ -98,18 +107,24 @@ export function ClubeCustomerClient({
             tenant_id: store.tenant.id,
             name: name.trim(),
             whatsapp: `55${cleanDigits}`,
-            stamps: 1,
-            total_visits: 1,
+            stamps: didStamp ? 1 : 0,
+            total_visits: didStamp ? 1 : 0,
             cycles_completed: 0,
             created_at: now,
-            last_visit_at: now
+            last_visit_at: didStamp ? now : null
           },
-          available_visit_id: 'demo-visit',
-          cooldown_remaining_seconds: 12 * 3600,
+          available_visit_id: didStamp ? 'demo-visit' : null,
+          cooldown_remaining_seconds: didStamp ? 12 * 3600 : 0,
+          needs_pin_to_stamp: !didStamp,
           prizes: [],
-          stamped: true
+          stamped: didStamp
         });
-        toast.success('Modo demonstração: +1 carimbo e 1 giro liberado!');
+        setPinInput('');
+        toast.success(
+          didStamp
+            ? 'Modo demonstração: +1 carimbo e 1 giro liberado!'
+            : 'Cartão carregado! Digite o código 1234 do balcão para carimbar.'
+        );
         return;
       }
 
@@ -119,7 +134,8 @@ export function ClubeCustomerClient({
         body: JSON.stringify({
           name,
           whatsapp: whatsappInput,
-          source: accessSource
+          source: accessSource,
+          pin: pinInput.replace(/\D/g, '')
         })
       });
 
@@ -131,12 +147,15 @@ export function ClubeCustomerClient({
 
       const next = data as ClubMemberStateDTO;
       setState(next);
+      setPinInput('');
 
       if (next.loyalty_prize_awarded) {
         setHighlightedPrize(next.loyalty_prize_awarded);
         toast.success('Parabéns! Você completou o cartão de fidelidade!');
       } else if (next.stamped) {
         toast.success('+1 carimbo registrado e roleta liberada!');
+      } else if (next.needs_pin_to_stamp) {
+        toast.info('Cartão localizado! Informe o código de 4 dígitos no caixa para carimbar.');
       } else {
         toast.info('Cartão recuperado! Você já garantiu o carimbo desta visita.');
       }
@@ -144,6 +163,70 @@ export function ClubeCustomerClient({
       toast.error('Erro de conexão. Tente novamente.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleStampWithPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!state || stampingPin) return;
+    const cleanPin = pinInput.replace(/\D/g, '');
+    if (cleanPin.length !== 4) {
+      toast.error('Digite os 4 dígitos informados pelo caixa.');
+      return;
+    }
+
+    setStampingPin(true);
+    try {
+      if (store.demo) {
+        if (cleanPin !== '1234') {
+          toast.error('Código incorreto. No modo demonstração, use 1234.');
+          return;
+        }
+        const now = new Date().toISOString();
+        setState({
+          ...state,
+          member: {
+            ...state.member,
+            stamps: state.member.stamps + 1,
+            total_visits: state.member.total_visits + 1,
+            last_visit_at: now
+          },
+          available_visit_id: 'demo-visit',
+          cooldown_remaining_seconds: 12 * 3600,
+          needs_pin_to_stamp: false,
+          stamped: true
+        });
+        setPinInput('');
+        toast.success('+1 carimbo validado e roleta liberada!');
+        return;
+      }
+
+      const res = await fetch(`/api/clube/${store.tenant.slug}/stamp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: cleanPin, source: accessSource })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Não foi possível validar o código do caixa.');
+        return;
+      }
+
+      const next = data as ClubMemberStateDTO;
+      setState(next);
+      setPinInput('');
+      if (next.loyalty_prize_awarded) {
+        setHighlightedPrize(next.loyalty_prize_awarded);
+        toast.success('Parabéns! Você completou o cartão de fidelidade!');
+      } else if (next.stamped) {
+        toast.success('+1 carimbo validado e roleta liberada!');
+      } else {
+        toast.info('Você já garantiu o carimbo desta visita.');
+      }
+    } catch {
+      toast.error('Erro de conexão ao validar código.');
+    } finally {
+      setStampingPin(false);
     }
   };
 
@@ -261,7 +344,8 @@ export function ClubeCustomerClient({
         {store.demo && (
           <aside className="rounded-2xl border border-[#00C8FF]/40 bg-[#0B1F3A] px-4 py-3 text-xs text-slate-200">
             <strong className="text-[#00C8FF]">Demonstração Clube Konnexy:</strong>{' '}
-            simule seu check-in e giro da roleta sem compromisso.
+            simule seu check-in e giro da roleta. Para validar carimbo no balcão, use o código{' '}
+            <strong className="font-mono text-white">1234</strong>.
           </aside>
         )}
 
@@ -406,13 +490,44 @@ export function ClubeCustomerClient({
                 />
               </div>
 
+              {store.settings.require_pin && (
+                <div>
+                  <label
+                    htmlFor="club-pin"
+                    className="flex items-center gap-1.5 text-xs font-bold text-slate-200 mb-1"
+                  >
+                    <KeyRound className="h-3.5 w-3.5 text-[#00C8FF]" />
+                    Código do Caixa (4 dígitos — opcional para consulta)
+                  </label>
+                  <input
+                    id="club-pin"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="Ex: 4821 (informado no balcão)"
+                    value={pinInput}
+                    onChange={(e) =>
+                      setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                    }
+                    className="w-full rounded-2xl border border-[#00C8FF]/25 bg-[#07111F] px-4 py-3 font-mono text-base font-bold tracking-[0.25em] text-white placeholder:font-sans placeholder:text-xs placeholder:tracking-normal placeholder-slate-500 focus:border-[#00C8FF] focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Para ganhar carimbo e girar a roleta, digite os 4 dígitos do caixa. Deixe em branco se quiser apenas consultar seus prêmios.
+                  </p>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={submitting}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#00C2A8] to-[#00C8FF] px-5 py-3.5 text-sm font-black uppercase tracking-wider text-[#07111F] shadow-[0_10px_30px_-8px_rgba(0,200,255,0.55)] hover:brightness-110 transition disabled:opacity-60"
               >
                 <UserCheck className="h-4 w-4" />
-                {submitting ? 'Carimbando visita...' : 'Carimbar Visita & Liberar Roleta'}
+                {submitting
+                  ? 'Verificando...'
+                  : store.settings.require_pin && pinInput.length !== 4
+                    ? 'Consultar Meu Cartão'
+                    : 'Carimbar Visita & Liberar Roleta'}
               </button>
             </form>
           </section>
@@ -443,6 +558,46 @@ export function ClubeCustomerClient({
               stampPrize={store.settings.stamp_prize}
               cooldownRemainingSeconds={state.cooldown_remaining_seconds}
             />
+
+            {store.settings.require_pin &&
+              state.cooldown_remaining_seconds === 0 &&
+              !state.available_visit_id && (
+                <section
+                  aria-label="Validar visita no balcão"
+                  className="rounded-3xl border-2 border-[#00C8FF]/55 bg-gradient-to-b from-[#0D2B4E] to-[#0B1F3A] p-5 shadow-[0_16px_40px_-14px_rgba(0,200,255,0.45)]"
+                >
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-[#00C8FF]" />
+                    <h2 className="text-base font-extrabold text-white">
+                      Validar Visita no Balcão
+                    </h2>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-300">
+                    Peça ao atendente os 4 dígitos do <strong className="text-[#00C8FF]">Código do Caixa</strong> para ganhar +1 carimbo e liberar seu giro na roleta.
+                  </p>
+                  <form onSubmit={handleStampWithPin} className="mt-3.5 flex gap-2.5">
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={4}
+                      required
+                      placeholder="0000"
+                      value={pinInput}
+                      onChange={(e) =>
+                        setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      className="w-32 shrink-0 rounded-2xl border border-[#00C8FF]/45 bg-[#07111F] px-3 py-3 text-center font-mono text-xl font-black tracking-[0.25em] text-[#00C8FF] placeholder-slate-600 focus:border-[#00C8FF] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={stampingPin}
+                      className="flex-1 rounded-2xl bg-gradient-to-r from-[#00C2A8] to-[#00C8FF] px-4 py-3 text-xs font-black uppercase tracking-wider text-[#07111F] shadow-lg hover:brightness-110 transition disabled:opacity-60"
+                    >
+                      {stampingPin ? 'Validando...' : 'Validar & Carimbar'}
+                    </button>
+                  </form>
+                </section>
+              )}
 
             <PrizeWheel
               slots={store.slots}

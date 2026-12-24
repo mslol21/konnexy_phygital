@@ -31,7 +31,8 @@ export function getDemoClubStore(slug: string): PublicClubStoreDTO | null {
         stamp_goal: 10,
         stamp_prize: '1 Limpeza de Pele Profunda Grátis',
         welcome_text: 'Aproxime seu celular a cada visita, acumule 10 carimbos e gire a roleta!',
-        require_whatsapp_code: false
+        require_whatsapp_code: false,
+        require_pin: true
       },
       slots: DEMO_WHEEL_SLOTS
     };
@@ -56,7 +57,8 @@ export function getDemoClubStore(slug: string): PublicClubStoreDTO | null {
       stamp_goal: 10,
       stamp_prize: '1 Serviço ou Brinde Especial Grátis',
       welcome_text: 'Acumule carimbos a cada visita e gire a roleta de prêmios!',
-      require_whatsapp_code: false
+      require_whatsapp_code: false,
+      require_pin: true
     },
     slots: DEMO_WHEEL_SLOTS
   };

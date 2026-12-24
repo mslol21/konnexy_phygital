@@ -17,11 +17,18 @@ import {
   Save,
   Sparkles,
   MessageCircle,
-  SlidersHorizontal
+  SlidersHorizontal,
+  KeyRound,
+  RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildMembersCsv, formatWhatsappDisplay } from '@/lib/clube/wheel';
-import type { ClubDashboardDTO, ClubWheelSlot, WheelSlotKind } from '@/types/clube';
+import type {
+  ClubDashboardDTO,
+  ClubPinMode,
+  ClubWheelSlot,
+  WheelSlotKind
+} from '@/types/clube';
 
 interface ClubeDashboardPanelProps {
   tenantId: string;
@@ -65,6 +72,9 @@ export function ClubeDashboardPanel({
   const [stampGoal, setStampGoal] = useState<number>(10);
   const [stampPrize, setStampPrize] = useState<string>('');
   const [welcomeText, setWelcomeText] = useState<string>('');
+  const [pinMode, setPinMode] = useState<ClubPinMode>('daily');
+  const [fixedPin, setFixedPin] = useState<string>('');
+  const [rotatingPin, setRotatingPin] = useState<boolean>(false);
   const [slots, setSlots] = useState<ClubWheelSlot[]>([]);
 
   const loadData = useCallback(async () => {
@@ -84,6 +94,8 @@ export function ClubeDashboardPanel({
       setStampGoal(dto.settings.stamp_goal);
       setStampPrize(dto.settings.stamp_prize);
       setWelcomeText(dto.settings.welcome_text);
+      setPinMode(dto.settings.pin_mode || 'daily');
+      setFixedPin(dto.settings.fixed_pin || '');
       setSlots(dto.slots);
     } catch {
       toast.error('Erro de conexão ao carregar dados do Clube.');
@@ -206,6 +218,8 @@ export function ClubeDashboardPanel({
         stamp_prize: stampPrize,
         welcome_text: welcomeText,
         require_whatsapp_code: false,
+        pin_mode: pinMode,
+        fixed_pin: pinMode === 'fixed' ? fixedPin.replace(/\D/g, '').slice(0, 4) : null,
         slots: slots.map((s) => ({
           ...(s.id ? { id: s.id } : {}),
           label: s.label,
@@ -233,6 +247,36 @@ export function ClubeDashboardPanel({
       toast.error('Erro de conexão ao salvar configurações.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRotateDailyPin = async () => {
+    setRotatingPin(true);
+    try {
+      const res = await fetch(`/api/manage/clube/${tenantId}/rotate-pin`, {
+        method: 'POST'
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Não foi possível gerar novo código agora.');
+        return;
+      }
+      const dto = json as ClubDashboardDTO;
+      setData(dto);
+      toast.success(`Novo código do caixa gerado: ${dto.cashier_pin.current_pin}`);
+    } catch {
+      toast.error('Erro de conexão ao trocar código.');
+    } finally {
+      setRotatingPin(false);
+    }
+  };
+
+  const handleCopyPin = async (pin: string) => {
+    try {
+      await navigator.clipboard.writeText(pin);
+      toast.success(`Código ${pin} copiado!`);
+    } catch {
+      toast.error('Não foi possível copiar o código.');
     }
   };
 
@@ -326,6 +370,71 @@ export function ClubeDashboardPanel({
           </a>
         </div>
       </div>
+
+      {/* CÓDIGO DO BALCÃO / PIN ANTI-FRAUDE */}
+      {data?.cashier_pin && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#00C8FF]/35 bg-[#0B1F3A]/95 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#00C8FF]/15 text-[#00C8FF] border border-[#00C8FF]/30">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold text-white">
+                  Código do Balcão / Caixa
+                </h3>
+                <span className="rounded-full border border-[#00C2A8]/35 bg-[#00C2A8]/10 px-2 py-0.5 text-[10px] font-bold uppercase text-[#00C2A8]">
+                  {data.cashier_pin.mode === 'daily'
+                    ? `Automático de Hoje (${data.cashier_pin.date_brt})`
+                    : data.cashier_pin.mode === 'fixed'
+                      ? 'PIN Fixo do Caixa'
+                      : 'Desativado (Aberto)'}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-300">
+                {data.cashier_pin.mode === 'off'
+                  ? 'Qualquer pessoa com o link pode carimbar a cada 12h. Recomendamos ativar o PIN do dia em Configurações.'
+                  : 'Informe estes 4 dígitos apenas no balcão para o cliente carimbar e girar a roleta.'}
+              </p>
+            </div>
+          </div>
+
+          {data.cashier_pin.mode !== 'off' && data.cashier_pin.current_pin ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="rounded-2xl border border-[#00C8FF]/50 bg-[#07111F] px-4 py-2 font-mono text-2xl font-black tracking-[0.28em] text-[#00C8FF]">
+                {data.cashier_pin.current_pin}
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyPin(data.cashier_pin.current_pin!)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#07111F] px-3 py-2 text-xs font-bold text-white hover:bg-white/10 transition"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copiar
+              </button>
+              {data.cashier_pin.mode === 'daily' && (
+                <button
+                  type="button"
+                  disabled={rotatingPin}
+                  onClick={() => void handleRotateDailyPin()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C8FF]/40 bg-[#07111F] px-3 py-2 text-xs font-bold text-[#00C8FF] hover:bg-[#0F294D] transition disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${rotatingPin ? 'animate-spin' : ''}`} />
+                  Trocar Agora
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSubTab('config')}
+              className="rounded-xl border border-[#00C8FF]/40 bg-[#07111F] px-3.5 py-2 text-xs font-bold text-[#00C8FF]"
+            >
+              Ativar PIN Anti-Fraude
+            </button>
+          )}
+        </div>
+      )}
 
       {/* KPIs + FILTRO DE PERÍODO */}
       <div className="flex items-center justify-between gap-2">
@@ -664,6 +773,41 @@ export function ClubeDashboardPanel({
                 className="w-full rounded-xl border border-white/15 bg-[#07111F] px-3.5 py-2.5 text-sm text-white focus:border-[#00C8FF] focus:outline-none"
               />
             </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-200 mb-1">
+                Validação no Balcão (Anti-Fraude)
+              </label>
+              <select
+                value={pinMode}
+                onChange={(e) => setPinMode(e.target.value as ClubPinMode)}
+                className="w-full rounded-xl border border-white/15 bg-[#07111F] px-3.5 py-2.5 text-sm font-bold text-white focus:border-[#00C8FF] focus:outline-none"
+              >
+                <option value="daily">PIN Automático do Dia (muda à 00h)</option>
+                <option value="fixed">PIN Fixo do Caixa (4 dígitos)</option>
+                <option value="off">Sem PIN (aberto pelo link a cada 12h)</option>
+              </select>
+            </div>
+
+            {pinMode === 'fixed' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-200 mb-1">
+                  Definir PIN Fixo (4 dígitos)
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={4}
+                  required
+                  value={fixedPin}
+                  onChange={(e) =>
+                    setFixedPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="Ex: 4821"
+                  className="w-full rounded-xl border border-[#00C8FF]/40 bg-[#07111F] px-3.5 py-2.5 font-mono text-sm font-black tracking-[0.25em] text-[#00C8FF] focus:border-[#00C8FF] focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-[#0B1F3A]/80 p-4 space-y-3">

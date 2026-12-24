@@ -18,9 +18,16 @@ const CLUBE_CHECKIN_IP_LIMIT = {
 
 const CLUBE_CHECKIN_WA_LIMIT = {
   namespace: 'clube-checkin-wa',
-  maxRequests: 6,
+  maxRequests: 8,
   windowMs: 10 * 60 * 1000,
   errorMessage: 'Muitas consultas para este WhatsApp. Aguarde alguns minutos.'
+};
+
+const CLUBE_PIN_ATTEMPT_LIMIT = {
+  namespace: 'clube-pin-attempt',
+  maxRequests: 5,
+  windowMs: 30 * 60 * 1000,
+  errorMessage: 'Muitas tentativas de código do caixa incorreto. Aguarde 30 minutos ou peça ajuda no balcão.'
 };
 
 export async function POST(
@@ -51,6 +58,17 @@ export async function POST(
     );
     if (!waLimit.allowed) {
       return buildRateLimitExceededResponse(waLimit, CLUBE_CHECKIN_WA_LIMIT);
+    }
+
+    if (input.pin) {
+      const pinIpLimit = await checkRateLimit(`${slug}:${ip}`, CLUBE_PIN_ATTEMPT_LIMIT);
+      if (!pinIpLimit.allowed) {
+        return buildRateLimitExceededResponse(pinIpLimit, CLUBE_PIN_ATTEMPT_LIMIT);
+      }
+      const pinWaLimit = await checkRateLimit(`${slug}:${input.whatsapp}`, CLUBE_PIN_ATTEMPT_LIMIT);
+      if (!pinWaLimit.allowed) {
+        return buildRateLimitExceededResponse(pinWaLimit, CLUBE_PIN_ATTEMPT_LIMIT);
+      }
     }
 
     const { tenantId, state } = await checkinClubMember(slug, input);

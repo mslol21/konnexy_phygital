@@ -14,6 +14,22 @@ export const checkinSchema = z.object({
     .refine((val) => /^[0-9]{12,15}$/.test(val), {
       message: 'Informe um WhatsApp válido com DDD (ex: 11 99999-9999).'
     }),
+  source: z.enum(['nfc', 'qr', 'direct']).optional().default('direct'),
+  pin: z
+    .string()
+    .trim()
+    .optional()
+    .default('')
+    .refine((val) => val === '' || /^[0-9]{4}$/.test(val), {
+      message: 'O código do caixa deve ter exatamente 4 dígitos numéricos.'
+    })
+});
+
+export const stampWithPinSchema = z.object({
+  pin: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{4}$/, 'Digite os 4 dígitos do código do caixa.'),
   source: z.enum(['nfc', 'qr', 'direct']).optional().default('direct')
 });
 
@@ -60,12 +76,26 @@ export const saveClubSettingsSchema = z
       .optional()
       .default('Acumule carimbos a cada visita e gire a roleta de prêmios!'),
     require_whatsapp_code: z.boolean().optional().default(false),
+    pin_mode: z.enum(['daily', 'fixed', 'off']).optional().default('daily'),
+    fixed_pin: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
     slots: z
       .array(wheelSlotInputSchema)
       .min(2, 'Cadastre pelo menos 2 opções na roleta.')
       .max(12, 'Máximo de 12 opções na roleta.')
   })
   .superRefine((data, ctx) => {
+    if (data.pin_mode === 'fixed' && (!data.fixed_pin || !/^[0-9]{4}$/.test(data.fixed_pin))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fixed_pin'],
+        message: 'Informe um PIN fixo com exatamente 4 dígitos numéricos (ex: 4821).'
+      });
+    }
     const activeSlots = data.slots.filter((s) => s.is_active);
     if (activeSlots.length < 2) {
       ctx.addIssue({

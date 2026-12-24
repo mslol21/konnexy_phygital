@@ -1,6 +1,7 @@
 export type WheelSlotKind = 'discount_percent' | 'gift' | 'try_again';
 export type PrizeSource = 'wheel' | 'stamps';
 export type PrizeStatus = 'pending' | 'redeemed' | 'expired';
+export type ClubPinMode = 'daily' | 'fixed' | 'off';
 
 export interface ClubSettings {
   tenant_id: string;
@@ -9,6 +10,9 @@ export interface ClubSettings {
   stamp_prize: string;
   welcome_text: string;
   require_whatsapp_code: boolean;
+  pin_mode: ClubPinMode;
+  fixed_pin: string | null;
+  pin_salt?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -82,6 +86,7 @@ export interface PublicClubStoreDTO {
     stamp_prize: string;
     welcome_text: string;
     require_whatsapp_code: boolean;
+    require_pin: boolean;
   };
   slots: PublicClubWheelSlot[];
 }
@@ -92,11 +97,17 @@ export interface ClubMemberStateDTO {
   cooldown_remaining_seconds: number;
   prizes: ClubPrize[];
   stamped?: boolean;
+  needs_pin_to_stamp?: boolean;
   loyalty_prize_awarded?: ClubPrize | null;
 }
 
 export interface ClubDashboardDTO {
   period_days: number;
+  cashier_pin: {
+    mode: ClubPinMode;
+    current_pin: string | null;
+    date_brt: string;
+  };
   metrics: {
     total_members: number;
     visits_period: number;

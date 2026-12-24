@@ -6,6 +6,7 @@ import {
   normalizeWhatsapp,
   selectWeightedSlot
 } from '@/lib/clube/wheel';
+import { computeDailyPin, timingSafePinEqual } from '@/lib/clube/pin';
 
 describe('Clube Konnexy — Wheel & Payload Helpers', () => {
   it('normalizes Brazilian WhatsApp numbers and formats display', () => {
@@ -61,5 +62,21 @@ describe('Clube Konnexy — Wheel & Payload Helpers', () => {
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toContain('"\'=CMD|calc"');
     expect(csv).toContain('"5511999998888"');
+  });
+
+  it('computes deterministic 4-digit daily PINs per store, date, and salt', async () => {
+    const day1 = new Date('2026-12-24T15:00:00-03:00');
+    const day2 = new Date('2026-12-25T15:00:00-03:00');
+    const pinA1 = await computeDailyPin('tenant-1', 'salt-1', day1);
+    const pinA1Repeat = await computeDailyPin('tenant-1', 'salt-1', day1);
+    const pinA2 = await computeDailyPin('tenant-1', 'salt-1', day2);
+    const pinRotated = await computeDailyPin('tenant-1', 'salt-2', day1);
+
+    expect(pinA1).toMatch(/^[1-9][0-9]{3}$/);
+    expect(pinA1Repeat).toBe(pinA1);
+    expect(pinA2).not.toBe(pinA1);
+    expect(pinRotated).not.toBe(pinA1);
+    expect(timingSafePinEqual(pinA1, pinA1Repeat)).toBe(true);
+    expect(timingSafePinEqual(pinA1, '0000')).toBe(false);
   });
 });

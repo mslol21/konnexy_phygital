@@ -105,6 +105,18 @@ describe('Clube Konnexy — Database, RLS & Business Rules', () => {
     expect(slots.rows[0]!.count).toBe(5);
   });
 
+  it('allows member lookup without granting stamps or spins when PIN has not been validated yet', async () => {
+    const lookup = await db.query<{ res: any }>(
+      "select public.club_lookup_or_register_member($1, 'Joao Consulta', '5511988880002') as res",
+      [tenantB]
+    );
+    const r = lookup.rows[0]!.res;
+    expect(r.stamped).toBe(false);
+    expect(r.available_visit_id).toBeNull();
+    expect(r.member.stamps).toBe(0);
+    expect(r.member.total_visits).toBe(0);
+  });
+
   it('enforces 12h anti-abuse stamp cooldown, single spin per visit, loyalty cycle completion and prize redemption', async () => {
     // 1. Primeiro check-in gera +1 carimbo e 1 visita com giro disponível
     const checkin1 = await db.query<{ res: any }>(
@@ -193,10 +205,16 @@ describe('Clube Konnexy — Database, RLS & Business Rules', () => {
     await db.transaction(async (tx) => {
       await tx.exec('set local role authenticated');
       await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [ownerB]);
-      const membersSeenByB = await tx.query('select id from public.club_members');
-      expect(membersSeenByB.rows).toEqual([]);
-      const prizesSeenByB = await tx.query('select id from public.club_prizes');
-      expect(prizesSeenByB.rows).toEqual([]);
+      const membersOfASeenByB = await tx.query(
+        'select id from public.club_members where tenant_id = $1',
+        [tenantA]
+      );
+      expect(membersOfASeenByB.rows).toEqual([]);
+      const prizesOfASeenByB = await tx.query(
+        'select id from public.club_prizes where tenant_id = $1',
+        [tenantA]
+      );
+      expect(prizesOfASeenByB.rows).toEqual([]);
     });
   });
 });

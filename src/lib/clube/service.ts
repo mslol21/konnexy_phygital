@@ -5,6 +5,7 @@ import { requireOwnedTenant } from '@/lib/tenants';
 import { isDemoSlug } from '@/lib/demo-tenants';
 import { getDemoClubStore } from '@/lib/clube/demo';
 import { ensureClubSchema } from '@/lib/clube/schema-bootstrap';
+import { computeDailyPin, getBrazilDateString, timingSafePinEqual } from '@/lib/clube/pin';
 import { generatePrizeCode, selectWeightedSlot } from '@/lib/clube/wheel';
 import type { AccessSource } from '@/types/phygital';
 import type {
@@ -12,6 +13,7 @@ import type {
   ClubDashboardDTO,
   ClubMember,
   ClubMemberStateDTO,
+  ClubPinMode,
   ClubPrize,
   ClubSettings,
   ClubWheelSlot,
@@ -36,6 +38,7 @@ interface PublicStoreRow {
   stamp_prize: string | null;
   welcome_text: string | null;
   require_whatsapp_code: boolean | null;
+  pin_mode: ClubPinMode | null;
 }
 
 export async function getPublicClubStore(slug: string): Promise<PublicClubStoreDTO | null> {
@@ -55,7 +58,8 @@ export async function getPublicClubStore(slug: string): Promise<PublicClubStoreD
          cs.stamp_goal,
          cs.stamp_prize,
          cs.welcome_text,
-         cs.require_whatsapp_code
+         cs.require_whatsapp_code,
+         cs.pin_mode
        FROM public.tenants t
        LEFT JOIN public.club_settings cs ON cs.tenant_id = t.id
        WHERE t.slug = $1
@@ -107,10 +111,58 @@ export async function getPublicClubStore(slug: string): Promise<PublicClubStoreD
       welcome_text:
         row.welcome_text ||
         'Acumule carimbos a cada visita e gire a roleta de prêmios!',
-      require_whatsapp_code: Boolean(row.require_whatsapp_code)
+      require_whatsapp_code: Boolean(row.require_whatsapp_code),
+      require_pin: (row.pin_mode || 'daily') !== 'off'
     },
     slots
   };
+}
+
+async function resolveCurrentCashierPin(settings: {
+  tenant_id: string;
+  pin_mode?: ClubPinMode | null;
+  fixed_pin?: string | null;
+  pin_salt?: string | null;
+}): Promise<{ mode: ClubPinMode; current_pin: string | null; date_brt: string }> {
+  const mode: ClubPinMode = settings.pin_mode || 'daily';
+  const dateBrt = getBrazilDateString();
+  if (mode === 'off') {
+    return { mode, current_pin: null, date_brt: dateBrt };
+  }
+  if (mode === 'fixed') {
+    return { mode, current_pin: settings.fixed_pin || null, date_brt: dateBrt };
+  }
+  const currentPin = await computeDailyPin(
+    settings.tenant_id,
+    settings.pin_salt || settings.tenant_id
+  );
+  return { mode, current_pin: currentPin, date_brt: dateBrt };
+}
+
+async function verifyStorePinOrThrow(tenantId: string, providedPin: string): Promise<void> {
+  const rows = await query<{
+    tenant_id: string;
+    pin_mode: ClubPinMode;
+    fixed_pin: string | null;
+    pin_salt: string;
+  }>(
+    `SELECT tenant_id, pin_mode, fixed_pin, pin_salt
+     FROM public.club_settings
+     WHERE tenant_id = $1::uuid
+     LIMIT 1`,
+    [tenantId]
+  );
+
+  const settings = rows[0];
+  if (!settings) {
+    throw new AccessError(404, 'Clube Konnexy não configurado.');
+  }
+  if (settings.pin_mode === 'off') return;
+
+  const resolved = await resolveCurrentCashierPin(settings);
+  if (!resolved.current_pin || !timingSafePinEqual(providedPin, resolved.current_pin)) {
+    throw new AccessError(403, 'Código do caixa incorreto. Confirme os 4 dígitos no balcão.');
+  }
 }
 
 export async function getMemberCardState(
@@ -164,17 +216,25 @@ export async function getMemberCardState(
     cooldownRemainingSeconds = Math.max(0, Math.ceil((nextAllowedMs - Date.now()) / 1000));
   }
 
+  const settingsRows = await query<{ pin_mode: ClubPinMode }>(
+    'SELECT pin_mode FROM public.club_settings WHERE tenant_id = $1::uuid LIMIT 1',
+    [tenantId]
+  );
+  const requirePin = (settingsRows[0]?.pin_mode || 'daily') !== 'off';
+  const availableVisitId = visits[0]?.id || null;
+
   return {
     member,
-    available_visit_id: visits[0]?.id || null,
+    available_visit_id: availableVisitId,
     cooldown_remaining_seconds: cooldownRemainingSeconds,
+    needs_pin_to_stamp: requirePin && cooldownRemainingSeconds === 0 && !availableVisitId,
     prizes
   };
 }
 
 export async function checkinClubMember(
   slug: string,
-  input: { name: string; whatsapp: string; source: AccessSource }
+  input: { name: string; whatsapp: string; source: AccessSource; pin?: string }
 ): Promise<{ tenantId: string; state: ClubMemberStateDTO }> {
   const store = await getPublicClubStore(slug);
   if (!store || !store.settings.is_active) {
@@ -182,6 +242,13 @@ export async function checkinClubMember(
   }
   if (store.demo) {
     throw new AccessError(400, 'Esta página é uma demonstração. Ative o Clube em uma loja real.');
+  }
+
+  const providedPin = (input.pin || '').trim();
+  const shouldStampNow = !store.settings.require_pin || providedPin.length === 4;
+
+  if (store.settings.require_pin && providedPin.length === 4) {
+    await verifyStorePinOrThrow(store.tenant.id, providedPin);
   }
 
   type CheckinRpcPayload = {
@@ -195,23 +262,35 @@ export async function checkinClubMember(
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const rows = await query<{ res: CheckinRpcPayload }>(
-        `SELECT public.club_checkin_member(
-           $1::uuid,
-           $2::text,
-           $3::text,
-           $4::public.access_source_enum,
-           $5::text
-         ) AS res`,
-        [
-          store.tenant.id,
-          input.name,
-          input.whatsapp,
-          input.source,
-          generatePrizeCode()
-        ]
-      );
-      resultPayload = rows[0]?.res || null;
+      if (shouldStampNow) {
+        const rows = await query<{ res: CheckinRpcPayload }>(
+          `SELECT public.club_checkin_member(
+             $1::uuid,
+             $2::text,
+             $3::text,
+             $4::public.access_source_enum,
+             $5::text
+           ) AS res`,
+          [
+            store.tenant.id,
+            input.name,
+            input.whatsapp,
+            input.source,
+            generatePrizeCode()
+          ]
+        );
+        resultPayload = rows[0]?.res || null;
+      } else {
+        const rows = await query<{ res: CheckinRpcPayload }>(
+          `SELECT public.club_lookup_or_register_member(
+             $1::uuid,
+             $2::text,
+             $3::text
+           ) AS res`,
+          [store.tenant.id, input.name, input.whatsapp]
+        );
+        resultPayload = rows[0]?.res || null;
+      }
       break;
     } catch (error) {
       if (String(error).includes('23505') && attempt < 2) {
@@ -243,11 +322,52 @@ export async function checkinClubMember(
       member: resultPayload.member,
       available_visit_id: resultPayload.available_visit_id,
       cooldown_remaining_seconds: resultPayload.cooldown_remaining_seconds,
+      needs_pin_to_stamp:
+        store.settings.require_pin &&
+        resultPayload.cooldown_remaining_seconds === 0 &&
+        !resultPayload.available_visit_id,
       prizes,
       stamped: resultPayload.stamped,
       loyalty_prize_awarded: resultPayload.loyalty_prize_awarded
     }
   };
+}
+
+export async function stampClubMemberWithPin(
+  slug: string,
+  memberId: string,
+  input: { pin: string; source: AccessSource }
+): Promise<ClubMemberStateDTO> {
+  const store = await getPublicClubStore(slug);
+  if (!store || !store.settings.is_active) {
+    throw new AccessError(404, 'Clube Konnexy indisponível.');
+  }
+  if (store.demo) {
+    throw new AccessError(400, 'Modo demonstração.');
+  }
+
+  const members = await query<ClubMember>(
+    `SELECT id, tenant_id, name, whatsapp, stamps, total_visits, cycles_completed, created_at, last_visit_at
+     FROM public.club_members
+     WHERE id = $1::uuid AND tenant_id = $2::uuid
+     LIMIT 1`,
+    [memberId, store.tenant.id]
+  );
+  const member = members[0];
+  if (!member) {
+    throw new AccessError(401, 'Sessão expirada. Informe seu nome e WhatsApp novamente.');
+  }
+
+  await verifyStorePinOrThrow(store.tenant.id, input.pin);
+
+  const { state } = await checkinClubMember(slug, {
+    name: member.name,
+    whatsapp: member.whatsapp,
+    source: input.source,
+    pin: input.pin
+  });
+
+  return state;
 }
 
 export async function spinClubWheel(
@@ -403,8 +523,11 @@ export async function getClubDashboardData(
     [tenantId, safeDays]
   );
 
+  const cashierPin = await resolveCurrentCashierPin(settingsRow!);
+
   return {
     period_days: safeDays,
+    cashier_pin: cashierPin,
     metrics: {
       total_members: Number(kpi?.total_members || 0),
       visits_period: Number(kpi?.visits_period || 0),
@@ -428,6 +551,8 @@ export async function saveClubConfiguration(
     stamp_prize: string;
     welcome_text: string;
     require_whatsapp_code: boolean;
+    pin_mode: ClubPinMode;
+    fixed_pin: string | null;
     slots: Array<{
       id?: string;
       label: string;
@@ -443,22 +568,26 @@ export async function saveClubConfiguration(
 
   await query(
     `INSERT INTO public.club_settings (
-       tenant_id, is_active, stamp_goal, stamp_prize, welcome_text, require_whatsapp_code
+       tenant_id, is_active, stamp_goal, stamp_prize, welcome_text, require_whatsapp_code, pin_mode, fixed_pin
      )
-     VALUES ($1::uuid, $2, $3, $4, $5, $6)
+     VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (tenant_id) DO UPDATE SET
        is_active = EXCLUDED.is_active,
        stamp_goal = EXCLUDED.stamp_goal,
        stamp_prize = EXCLUDED.stamp_prize,
        welcome_text = EXCLUDED.welcome_text,
-       require_whatsapp_code = EXCLUDED.require_whatsapp_code`,
+       require_whatsapp_code = EXCLUDED.require_whatsapp_code,
+       pin_mode = EXCLUDED.pin_mode,
+       fixed_pin = EXCLUDED.fixed_pin`,
     [
       tenantId,
       payload.is_active,
       payload.stamp_goal,
       payload.stamp_prize,
       payload.welcome_text,
-      payload.require_whatsapp_code
+      payload.require_whatsapp_code,
+      payload.pin_mode,
+      payload.pin_mode === 'fixed' ? payload.fixed_pin : null
     ]
   );
 
@@ -498,6 +627,18 @@ export async function saveClubConfiguration(
     );
   }
 
+  return getClubDashboardData(tenantId);
+}
+
+export async function rotateClubDailyPin(tenantId: string): Promise<ClubDashboardDTO> {
+  await requireOwnedTenant(tenantId);
+  await ensureClubSchema();
+  await query(
+    `UPDATE public.club_settings
+     SET pin_salt = gen_random_uuid()::text
+     WHERE tenant_id = $1::uuid`,
+    [tenantId]
+  );
   return getClubDashboardData(tenantId);
 }
 

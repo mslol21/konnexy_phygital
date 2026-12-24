@@ -12,9 +12,15 @@ const DDL_STATEMENTS: string[] = [
     stamp_prize TEXT NOT NULL DEFAULT '1 Serviço ou Brinde Especial Grátis',
     welcome_text TEXT NOT NULL DEFAULT 'Acumule carimbos a cada visita e gire a roleta de prêmios!',
     require_whatsapp_code BOOLEAN NOT NULL DEFAULT false,
+    pin_mode TEXT NOT NULL DEFAULT 'daily' CHECK (pin_mode IN ('daily', 'fixed', 'off')),
+    fixed_pin TEXT CHECK (fixed_pin IS NULL OR fixed_pin ~ '^[0-9]{4}$'),
+    pin_salt TEXT NOT NULL DEFAULT (gen_random_uuid()::text),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS pin_mode TEXT NOT NULL DEFAULT 'daily'`,
+  `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS fixed_pin TEXT`,
+  `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS pin_salt TEXT NOT NULL DEFAULT (gen_random_uuid()::text)`,
   `CREATE OR REPLACE FUNCTION public.club_handle_updated_at()
    RETURNS TRIGGER
    LANGUAGE plpgsql
@@ -137,6 +143,96 @@ const DDL_STATEMENTS: string[] = [
    WHERE NOT EXISTS (
      SELECT 1 FROM public.club_wheel_slots s WHERE s.tenant_id = t.id
    )`,
+  `CREATE OR REPLACE FUNCTION public.club_lookup_or_register_member(
+     p_tenant_id UUID,
+     p_name TEXT,
+     p_whatsapp TEXT
+   )
+   RETURNS JSONB
+   LANGUAGE plpgsql
+   SECURITY INVOKER
+   SET search_path = ''
+   AS $$
+   DECLARE
+     v_tenant RECORD;
+     v_settings public.club_settings;
+     v_member public.club_members;
+     v_visit public.club_visits;
+     v_cooldown_seconds INTEGER := 0;
+     v_clean_name TEXT;
+   BEGIN
+     v_clean_name := trim(coalesce(p_name, ''));
+     IF char_length(v_clean_name) < 2 OR char_length(v_clean_name) > 120 THEN
+       RAISE EXCEPTION 'Informe seu nome completo.' USING ERRCODE = '22023';
+     END IF;
+     IF p_whatsapp !~ '^[0-9]{10,15}$' THEN
+       RAISE EXCEPTION 'WhatsApp inválido.' USING ERRCODE = '22023';
+     END IF;
+
+     SELECT id, is_active, status INTO v_tenant
+     FROM public.tenants
+     WHERE id = p_tenant_id;
+
+     IF v_tenant.id IS NULL OR NOT v_tenant.is_active OR v_tenant.status NOT IN ('active', 'trial') THEN
+       RAISE EXCEPTION 'Loja indisponível.' USING ERRCODE = 'P0002';
+     END IF;
+
+     SELECT * INTO v_settings
+     FROM public.club_settings
+     WHERE tenant_id = p_tenant_id;
+
+     IF v_settings.tenant_id IS NULL OR NOT v_settings.is_active THEN
+       RAISE EXCEPTION 'Clube Konnexy inativo para esta loja.' USING ERRCODE = 'P0002';
+     END IF;
+
+     INSERT INTO public.club_members (tenant_id, name, whatsapp)
+     VALUES (p_tenant_id, v_clean_name, p_whatsapp)
+     ON CONFLICT (tenant_id, whatsapp) DO NOTHING;
+
+     SELECT * INTO v_member
+     FROM public.club_members
+     WHERE tenant_id = p_tenant_id AND whatsapp = p_whatsapp
+     FOR UPDATE;
+
+     IF v_member.name <> v_clean_name THEN
+       UPDATE public.club_members
+       SET name = v_clean_name
+       WHERE id = v_member.id
+       RETURNING * INTO v_member;
+     END IF;
+
+     UPDATE public.club_prizes
+     SET status = 'expired'
+     WHERE tenant_id = p_tenant_id
+       AND member_id = v_member.id
+       AND status = 'pending'
+       AND expires_at <= now();
+
+     IF v_member.last_visit_at IS NOT NULL AND v_member.last_visit_at > now() - interval '12 hours' THEN
+       v_cooldown_seconds := GREATEST(
+         1,
+         CEIL(EXTRACT(EPOCH FROM ((v_member.last_visit_at + interval '12 hours') - now())))::INTEGER
+       );
+     END IF;
+
+     SELECT * INTO v_visit
+     FROM public.club_visits
+     WHERE tenant_id = p_tenant_id
+       AND member_id = v_member.id
+       AND spin_used = false
+       AND created_at > now() - interval '12 hours'
+     ORDER BY created_at DESC
+     LIMIT 1;
+
+     RETURN jsonb_build_object(
+       'stamped', false,
+       'cooldown_remaining_seconds', v_cooldown_seconds,
+       'available_visit_id', CASE WHEN v_visit.id IS NOT NULL AND NOT v_visit.spin_used THEN v_visit.id ELSE NULL END,
+       'loyalty_prize_awarded', NULL,
+       'member', to_jsonb(v_member)
+     );
+   END;
+   $$`,
   `CREATE OR REPLACE FUNCTION public.club_checkin_member(
      p_tenant_id UUID,
      p_name TEXT,
@@ -423,12 +519,14 @@ export async function ensureClubSchema(): Promise<void> {
 
   bootstrapPromise = (async () => {
     try {
-      const check = await query<{ tbl: string | null; fn: string | null }>(
+      const check = await query<{ tbl: string | null; fn: string | null; col: string | null; lookup_fn: string | null }>(
         `SELECT
            to_regclass('public.club_settings')::text AS tbl,
-           to_regproc('public.club_checkin_member')::text AS fn`
+           to_regproc('public.club_checkin_member')::text AS fn,
+           (SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'club_settings' AND column_name = 'pin_mode' LIMIT 1) AS col,
+           to_regproc('public.club_lookup_or_register_member')::text AS lookup_fn`
       );
-      if (check[0]?.tbl && check[0]?.fn) {
+      if (check[0]?.tbl && check[0]?.fn && check[0]?.col && check[0]?.lookup_fn) {
         schemaReady = true;
         return;
       }
