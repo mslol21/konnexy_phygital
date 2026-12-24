@@ -74,6 +74,7 @@ export function ClubeDashboardPanel({
   const [welcomeText, setWelcomeText] = useState<string>('');
   const [pinMode, setPinMode] = useState<ClubPinMode>('daily');
   const [fixedPin, setFixedPin] = useState<string>('');
+  const [newPanelPassword, setNewPanelPassword] = useState<string>('');
   const [rotatingPin, setRotatingPin] = useState<boolean>(false);
   const [slots, setSlots] = useState<ClubWheelSlot[]>([]);
 
@@ -113,6 +114,16 @@ export function ClubeDashboardPanel({
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Link do Clube copiado!', { description: url });
+    } catch {
+      toast.error('Não foi possível copiar o link.');
+    }
+  };
+
+  const handleCopyPanelLink = async () => {
+    const url = `${window.location.origin}/clube/${tenantSlug}/painel`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Link do Painel do Clube copiado!', { description: url });
     } catch {
       toast.error('Não foi possível copiar o link.');
     }
@@ -220,6 +231,7 @@ export function ClubeDashboardPanel({
         require_whatsapp_code: false,
         pin_mode: pinMode,
         fixed_pin: pinMode === 'fixed' ? fixedPin.replace(/\D/g, '').slice(0, 4) : null,
+        new_panel_password: newPanelPassword.trim(),
         slots: slots.map((s) => ({
           ...(s.id ? { id: s.id } : {}),
           label: s.label,
@@ -242,6 +254,7 @@ export function ClubeDashboardPanel({
       const dto = json as ClubDashboardDTO;
       setData(dto);
       setSlots(dto.slots);
+      setNewPanelPassword('');
       toast.success('Configurações do Clube Konnexy salvas!');
     } catch {
       toast.error('Erro de conexão ao salvar configurações.');
@@ -356,7 +369,16 @@ export function ClubeDashboardPanel({
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C8FF]/35 bg-[#0B1F3A] px-3.5 py-2 text-xs font-bold text-[#00C8FF] hover:bg-[#0F294D] transition"
           >
             <Copy className="h-3.5 w-3.5" />
-            Copiar Link
+            Link Cliente
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyPanelLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#00C2A8]/35 bg-[#0B1F3A] px-3.5 py-2 text-xs font-bold text-[#00C2A8] hover:bg-[#0F294D] transition"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Link Painel
           </button>
 
           <a
@@ -808,6 +830,28 @@ export function ClubeDashboardPanel({
                 />
               </div>
             )}
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-200 mb-1">
+                Senha do Painel Isolado (`/clube/{tenantSlug}/painel`){' '}
+                <span className="ml-1 text-[11px] font-semibold text-[#00C2A8]">
+                  {data?.has_panel_password ? '· Configurada' : '· Ainda não definida'}
+                </span>
+              </label>
+              <input
+                type="password"
+                minLength={6}
+                maxLength={100}
+                value={newPanelPassword}
+                onChange={(e) => setNewPanelPassword(e.target.value)}
+                placeholder={
+                  data?.has_panel_password
+                    ? 'Deixe em branco para manter a senha atual (mín. 6 caracteres para alterar)'
+                    : 'Defina uma senha de acesso (mínimo 6 caracteres)'
+                }
+                className="w-full rounded-xl border border-white/15 bg-[#07111F] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-[#00C8FF] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-[#0B1F3A]/80 p-4 space-y-3">

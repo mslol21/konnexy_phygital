@@ -32,7 +32,8 @@ import {
   ArrowUpRight,
   Settings2,
   Gift,
-  Copy
+  Copy,
+  KeyRound
 } from 'lucide-react';
 import { GoogleBusinessFinder } from '@/components/dashboard/GoogleBusinessFinder';
 import type { Tenant, TenantStatus, PlanTier } from '@/types/phygital';
@@ -74,6 +75,10 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
   const [selectedTenantForStudio, setSelectedTenantForStudio] = useState<Tenant | null>(null);
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
   const [clubMap, setClubMap] = useState<Record<string, ClubAdminSummaryDTO>>({});
+  const [clubPasswordModalTenant, setClubPasswordModalTenant] = useState<Tenant | null>(null);
+  const [clubPanelPasswordInput, setClubPanelPasswordInput] = useState('');
+  const [savedClubPanelPassword, setSavedClubPanelPassword] = useState<string | null>(null);
+  const [savingClubPassword, setSavingClubPassword] = useState(false);
 
   const [newTenantForm, setNewTenantForm] = useState({
     name: '',
@@ -139,6 +144,79 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
       toast.success('Link do Clube copiado!', { description: url });
     } catch {
       toast.error('Não foi possível copiar o link do Clube.');
+    }
+  };
+
+  const openClubPasswordModal = (t: Tenant) => {
+    setClubPasswordModalTenant(t);
+    setClubPanelPasswordInput('');
+    setSavedClubPanelPassword(null);
+  };
+
+  const generateRandomClubPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    let suffix = '';
+    for (let i = 0; i < 6; i += 1) {
+      suffix += chars[bytes[i]! % chars.length];
+    }
+    setClubPanelPasswordInput(`Knx-${suffix}`);
+    setSavedClubPanelPassword(null);
+  };
+
+  const handleSaveClubPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clubPasswordModalTenant || savingClubPassword) return;
+    if (clubPanelPasswordInput.trim().length < 6) {
+      toast.error('A senha deve ter no mínimo 6 caracteres.');
+      return;
+    }
+    setSavingClubPassword(true);
+    try {
+      const res = await fetch('/api/manage/clube/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenant_id: clubPasswordModalTenant.id,
+          password: clubPanelPasswordInput.trim(),
+          activate_club: true
+        })
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Não foi possível salvar a senha.');
+        return;
+      }
+      if (json.stores) {
+        setClubMap(
+          Object.fromEntries(
+            (json.stores as ClubAdminSummaryDTO[]).map((s) => [s.tenant_id, s])
+          )
+        );
+      }
+      setSavedClubPanelPassword(clubPanelPasswordInput.trim());
+      toast.success('Senha do Painel do Clube salva e Clube ativado!');
+    } catch {
+      toast.error('Erro de conexão ao salvar senha.');
+    } finally {
+      setSavingClubPassword(false);
+    }
+  };
+
+  const copyClubAccessMessage = async () => {
+    if (!clubPasswordModalTenant || !savedClubPanelPassword) return;
+    const base = window.location.origin;
+    const text = [
+      `Acesso ao Painel do Clube Konnexy — ${clubPasswordModalTenant.name}`,
+      `Painel (Lojista/Caixa): ${base}/clube/${clubPasswordModalTenant.slug}/painel`,
+      `Senha: ${savedClubPanelPassword}`,
+      `Link da Plaquinha (Clientes): ${base}/clube/${clubPasswordModalTenant.slug}`
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Dados de acesso copiados para enviar ao cliente!');
+    } catch {
+      toast.error('Não foi possível copiar os dados.');
     }
   };
 
@@ -552,6 +630,13 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                           </button>
                           <button
                             type="button"
+                            onClick={() => openClubPasswordModal(t)}
+                            className="rounded-lg border border-[#00C8FF]/35 bg-[#0B1F3A] px-2 py-1 text-[11px] font-bold text-[#00C8FF]"
+                          >
+                            {clubMap[t.id]?.has_panel_password ? 'Senha ✓' : 'Senha'}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => void copyClubLink(t.slug)}
                             aria-label={`Copiar link do Clube de ${t.name}`}
                             className="rounded-lg border border-white/15 bg-[#0B1F3A] p-1.5 text-[#00C8FF]"
@@ -723,6 +808,15 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                                 }`}
                               >
                                 {clubMap[t.id]?.is_active ? 'Clube Ativo' : 'Ativar Clube'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openClubPasswordModal(t)}
+                                title="Definir senha do painel /clube/[slug]/painel"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#00C8FF]/35 bg-[#0B1F3A] px-2 py-0.5 text-[11px] font-bold text-[#00C8FF] hover:bg-[#0F294D]"
+                              >
+                                <KeyRound className="h-3 w-3" />
+                                {clubMap[t.id]?.has_panel_password ? 'Senha ✓' : 'Senha'}
                               </button>
                               <button
                                 type="button"
@@ -1022,6 +1116,108 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                     className="rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-bold text-zinc-950 shadow-lg hover:bg-amber-400"
                   >
                     Provisionar Conta & Abrir Estúdio QR
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* MODAL: DEFINIR SENHA DO PAINEL DO CLUBE (/clube/[slug]/painel) */}
+        {clubPasswordModalTenant && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="w-full max-w-md rounded-3xl border border-[#00C8FF]/35 bg-[#07111F] p-6 text-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#00C2A8]">
+                    Acesso do Cliente · Clube Konnexy
+                  </span>
+                  <h3 className="text-base font-extrabold text-white">
+                    {clubPasswordModalTenant.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setClubPasswordModalTenant(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-white/10 bg-[#0B1F3A] p-3 text-xs">
+                <span className="block text-[10px] uppercase tracking-wider text-slate-400">
+                  Link do Painel do Lojista
+                </span>
+                <code className="mt-0.5 block font-mono text-[#00C8FF] break-all">
+                  /clube/{clubPasswordModalTenant.slug}/painel
+                </code>
+              </div>
+
+              <form onSubmit={handleSaveClubPassword} className="mt-4 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-200 mb-1">
+                    Senha de Acesso (mín. 6 caracteres)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      minLength={6}
+                      maxLength={100}
+                      value={clubPanelPasswordInput}
+                      onChange={(e) => {
+                        setClubPanelPasswordInput(e.target.value);
+                        setSavedClubPanelPassword(null);
+                      }}
+                      placeholder="Ex: Knx-48219A"
+                      className="flex-1 rounded-xl border border-[#00C8FF]/35 bg-[#0B1F3A] px-3.5 py-2.5 font-mono text-sm font-bold text-white focus:border-[#00C8FF] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={generateRandomClubPassword}
+                      className="shrink-0 rounded-xl border border-[#00C2A8]/40 bg-[#0B1F3A] px-3 py-2 text-xs font-bold text-[#00C2A8] hover:bg-[#0F294D]"
+                    >
+                      Gerar
+                    </button>
+                  </div>
+                </div>
+
+                {savedClubPanelPassword && (
+                  <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-200 space-y-2">
+                    <p className="font-bold text-emerald-300">
+                      Senha salva e Clube ativado!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void copyClubAccessMessage()}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-black text-zinc-950 hover:bg-emerald-400"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copiar Acesso Completo para WhatsApp
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setClubPasswordModalTenant(null)}
+                    className="rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white"
+                  >
+                    Fechar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingClubPassword}
+                    className="rounded-xl bg-gradient-to-r from-[#00C2A8] to-[#00C8FF] px-4 py-2 text-xs font-black text-[#07111F] hover:brightness-110 disabled:opacity-60"
+                  >
+                    {savingClubPassword ? 'Salvando...' : 'Salvar Senha & Liberar Painel'}
                   </button>
                 </div>
               </form>

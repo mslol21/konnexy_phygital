@@ -7,6 +7,11 @@ import {
   selectWeightedSlot
 } from '@/lib/clube/wheel';
 import { computeDailyPin, timingSafePinEqual } from '@/lib/clube/pin';
+import {
+  computePasswordTag,
+  hashClubPanelPassword,
+  verifyClubPanelPassword
+} from '@/lib/clube/panel-auth';
 
 describe('Clube Konnexy — Wheel & Payload Helpers', () => {
   it('normalizes Brazilian WhatsApp numbers and formats display', () => {
@@ -78,5 +83,20 @@ describe('Clube Konnexy — Wheel & Payload Helpers', () => {
     expect(pinRotated).not.toBe(pinA1);
     expect(timingSafePinEqual(pinA1, pinA1Repeat)).toBe(true);
     expect(timingSafePinEqual(pinA1, '0000')).toBe(false);
+  });
+
+  it('hashes and verifies club panel passwords with unique salts and session tags', async () => {
+    const h1 = await hashClubPanelPassword('Knx-987654');
+    const h2 = await hashClubPanelPassword('Knx-987654');
+    expect(h1).toMatch(/^pbkdf2_sha256\$100000\$/);
+    expect(h1).not.toBe(h2);
+
+    expect(await verifyClubPanelPassword('Knx-987654', h1)).toBe(true);
+    expect(await verifyClubPanelPassword('wrong-pass', h1)).toBe(false);
+
+    const tag1 = await computePasswordTag(h1);
+    const tag2 = await computePasswordTag(h2);
+    expect(tag1).toMatch(/^[0-9a-f]{16}$/);
+    expect(tag1).not.toBe(tag2);
   });
 });

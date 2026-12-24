@@ -15,12 +15,14 @@ const DDL_STATEMENTS: string[] = [
     pin_mode TEXT NOT NULL DEFAULT 'daily' CHECK (pin_mode IN ('daily', 'fixed', 'off')),
     fixed_pin TEXT CHECK (fixed_pin IS NULL OR fixed_pin ~ '^[0-9]{4}$'),
     pin_salt TEXT NOT NULL DEFAULT (gen_random_uuid()::text),
+    panel_password_hash TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS pin_mode TEXT NOT NULL DEFAULT 'daily'`,
   `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS fixed_pin TEXT`,
   `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS pin_salt TEXT NOT NULL DEFAULT (gen_random_uuid()::text)`,
+  `ALTER TABLE public.club_settings ADD COLUMN IF NOT EXISTS panel_password_hash TEXT`,
   `CREATE OR REPLACE FUNCTION public.club_handle_updated_at()
    RETURNS TRIGGER
    LANGUAGE plpgsql
@@ -519,14 +521,15 @@ export async function ensureClubSchema(): Promise<void> {
 
   bootstrapPromise = (async () => {
     try {
-      const check = await query<{ tbl: string | null; fn: string | null; col: string | null; lookup_fn: string | null }>(
+      const check = await query<{ tbl: string | null; fn: string | null; col: string | null; pwd_col: string | null; lookup_fn: string | null }>(
         `SELECT
            to_regclass('public.club_settings')::text AS tbl,
            to_regproc('public.club_checkin_member')::text AS fn,
            (SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'club_settings' AND column_name = 'pin_mode' LIMIT 1) AS col,
+           (SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'club_settings' AND column_name = 'panel_password_hash' LIMIT 1) AS pwd_col,
            to_regproc('public.club_lookup_or_register_member')::text AS lookup_fn`
       );
-      if (check[0]?.tbl && check[0]?.fn && check[0]?.col && check[0]?.lookup_fn) {
+      if (check[0]?.tbl && check[0]?.fn && check[0]?.col && check[0]?.pwd_col && check[0]?.lookup_fn) {
         schemaReady = true;
         return;
       }

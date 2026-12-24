@@ -103,6 +103,7 @@ export interface ClubMemberStateDTO {
 
 export interface ClubDashboardDTO {
   period_days: number;
+  has_panel_password: boolean;
   cashier_pin: {
     mode: ClubPinMode;
     current_pin: string | null;
@@ -127,6 +128,7 @@ export interface ClubAdminSummaryDTO {
   slug: string;
   name: string;
   is_active: boolean;
+  has_panel_password: boolean;
   stamp_goal: number;
   total_members: number;
   total_visits: number;

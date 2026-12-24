@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS public.club_settings (
     pin_mode TEXT NOT NULL DEFAULT 'daily' CHECK (pin_mode IN ('daily', 'fixed', 'off')),
     fixed_pin TEXT CHECK (fixed_pin IS NULL OR fixed_pin ~ '^[0-9]{4}$'),
     pin_salt TEXT NOT NULL DEFAULT (gen_random_uuid()::text),
+    panel_password_hash TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

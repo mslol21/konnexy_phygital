@@ -690,8 +690,18 @@ export function ClubeCustomerClient({
           </>
         )}
 
-        <footer className="py-3 text-center text-[11px] text-slate-400">
-          Clube Konnexy · Fidelidade & Roleta Digital
+        <footer className="py-3 text-center text-[11px] text-slate-400 space-y-1">
+          <p>Clube Konnexy · Fidelidade & Roleta Digital</p>
+          {!store.demo && (
+            <p>
+              <Link
+                href={`/clube/${store.tenant.slug}/painel`}
+                className="text-slate-500 hover:text-[#00C8FF] transition underline"
+              >
+                Acesso Lojista
+              </Link>
+            </p>
+          )}
         </footer>
       </main>
     </div>

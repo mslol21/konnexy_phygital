@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 // Nunca delegar autorização apenas ao middleware.
 export function middleware(req:NextRequest){
   const response=NextResponse.next();
-  if(/^\/(dashboard|super-admin|admin|api\/manage)(\/|$)/.test(req.nextUrl.pathname))
+  if(/^(\/(dashboard|super-admin|admin|api\/manage)(\/|$)|\/clube\/[^/]+\/painel(\/|$))/.test(req.nextUrl.pathname))
     response.headers.set('Cache-Control','private, no-store');
   return response;
 }

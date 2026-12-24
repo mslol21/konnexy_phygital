@@ -33,6 +33,24 @@ export const stampWithPinSchema = z.object({
   source: z.enum(['nfc', 'qr', 'direct']).optional().default('direct')
 });
 
+export const panelLoginSchema = z.object({
+  password: z
+    .string()
+    .trim()
+    .min(1, 'Informe a senha do painel.')
+    .max(128, 'Senha inválida.')
+});
+
+export const adminSetPanelPasswordSchema = z.object({
+  tenant_id: z.string().uuid('Loja inválida.'),
+  password: z
+    .string()
+    .trim()
+    .min(6, 'A senha deve ter no mínimo 6 caracteres.')
+    .max(100, 'Senha muito longa.'),
+  activate_club: z.boolean().optional().default(true)
+});
+
 export const spinSchema = z.object({
   visit_id: z.string().uuid('Visita inválida para girar a roleta.')
 });
@@ -83,6 +101,14 @@ export const saveClubSettingsSchema = z
       .nullable()
       .optional()
       .transform((v) => (v ? v : null)),
+    new_panel_password: z
+      .string()
+      .trim()
+      .optional()
+      .default('')
+      .refine((v) => v === '' || (v.length >= 6 && v.length <= 100), {
+        message: 'A nova senha do painel deve ter entre 6 e 100 caracteres.'
+      }),
     slots: z
       .array(wheelSlotInputSchema)
       .min(2, 'Cadastre pelo menos 2 opções na roleta.')

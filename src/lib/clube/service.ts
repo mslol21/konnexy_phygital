@@ -6,6 +6,13 @@ import { isDemoSlug } from '@/lib/demo-tenants';
 import { getDemoClubStore } from '@/lib/clube/demo';
 import { ensureClubSchema } from '@/lib/clube/schema-bootstrap';
 import { computeDailyPin, getBrazilDateString, timingSafePinEqual } from '@/lib/clube/pin';
+import {
+  computePasswordTag,
+  getClubPanelSessionTag,
+  hashClubPanelPassword,
+  setClubPanelSession,
+  verifyClubPanelPassword
+} from '@/lib/clube/panel-auth';
 import { generatePrizeCode, selectWeightedSlot } from '@/lib/clube/wheel';
 import type { AccessSource } from '@/types/phygital';
 import type {
@@ -442,12 +449,162 @@ export async function spinClubWheel(
   };
 }
 
+export async function hasValidClubPanelAccess(
+  tenantId: string
+): Promise<{ authorized: boolean; actorId: string | null }> {
+  await ensureClubSchema();
+  const cookieTag = await getClubPanelSessionTag(tenantId);
+  if (cookieTag) {
+    const rows = await query<{
+      is_active: boolean;
+      status: string;
+      panel_password_hash: string | null;
+    }>(
+      `SELECT t.is_active, t.status, cs.panel_password_hash
+       FROM public.tenants t
+       JOIN public.club_settings cs ON cs.tenant_id = t.id
+       WHERE t.id = $1::uuid
+       LIMIT 1`,
+      [tenantId]
+    );
+    const row = rows[0];
+    if (
+      row &&
+      row.is_active &&
+      ['active', 'trial'].includes(row.status) &&
+      row.panel_password_hash &&
+      (await computePasswordTag(row.panel_password_hash)) === cookieTag
+    ) {
+      return { authorized: true, actorId: null };
+    }
+  }
+
+  try {
+    const session = await requireOwnedTenant(tenantId);
+    return { authorized: true, actorId: session.user.id };
+  } catch {
+    return { authorized: false, actorId: null };
+  }
+}
+
+export async function requireClubManagerAccess(
+  tenantId: string
+): Promise<{ actorId: string | null }> {
+  const access = await hasValidClubPanelAccess(tenantId);
+  if (!access.authorized) {
+    throw new AccessError(401, 'Entre com a senha do painel do Clube para continuar.');
+  }
+  return { actorId: access.actorId };
+}
+
+export async function getClubPanelPageContext(slug: string): Promise<{
+  tenant: { id: string; slug: string; name: string; nicho: string; logo_url: string | null };
+  has_panel_password: boolean;
+  authorized: boolean;
+} | null> {
+  await ensureClubSchema();
+  const rows = await query<{
+    id: string;
+    slug: string;
+    name: string;
+    nicho: string;
+    logo_url: string | null;
+    is_active: boolean;
+    status: string;
+    is_demo: boolean;
+    panel_password_hash: string | null;
+  }>(
+    `SELECT
+       t.id, t.slug, t.name, t.nicho, t.logo_url, t.is_active, t.status, t.is_demo,
+       cs.panel_password_hash
+     FROM public.tenants t
+     LEFT JOIN public.club_settings cs ON cs.tenant_id = t.id
+     WHERE t.slug = $1
+     LIMIT 1`,
+    [slug]
+  );
+
+  const row = rows[0];
+  if (!row || row.is_demo || !row.is_active || !['active', 'trial'].includes(row.status)) {
+    return null;
+  }
+
+  const access = await hasValidClubPanelAccess(row.id);
+  return {
+    tenant: {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      nicho: row.nicho,
+      logo_url: row.logo_url
+    },
+    has_panel_password: Boolean(row.panel_password_hash),
+    authorized: access.authorized
+  };
+}
+
+export async function authenticateClubPanel(
+  slug: string,
+  password: string
+): Promise<{ tenantId: string; pwdTag: string }> {
+  await ensureClubSchema();
+  const rows = await query<{
+    id: string;
+    is_active: boolean;
+    status: string;
+    is_demo: boolean;
+    panel_password_hash: string | null;
+  }>(
+    `SELECT t.id, t.is_active, t.status, t.is_demo, cs.panel_password_hash
+     FROM public.tenants t
+     LEFT JOIN public.club_settings cs ON cs.tenant_id = t.id
+     WHERE t.slug = $1
+     LIMIT 1`,
+    [slug]
+  );
+
+  const row = rows[0];
+  if (!row || row.is_demo || !row.is_active || !['active', 'trial'].includes(row.status)) {
+    throw new AccessError(404, 'Painel do Clube indisponível para este estabelecimento.');
+  }
+  if (!row.panel_password_hash) {
+    throw new AccessError(403, 'A senha deste painel ainda não foi configurada pelo administrador.');
+  }
+
+  const valid = await verifyClubPanelPassword(password, row.panel_password_hash);
+  if (!valid) {
+    throw new AccessError(401, 'Senha incorreta.');
+  }
+
+  return {
+    tenantId: row.id,
+    pwdTag: await computePasswordTag(row.panel_password_hash)
+  };
+}
+
+export async function adminSetClubPanelPassword(
+  tenantId: string,
+  password: string,
+  activateClub = true
+): Promise<void> {
+  await requireSession(true);
+  await ensureClubSchema();
+  const hash = await hashClubPanelPassword(password);
+  await query(
+    `INSERT INTO public.club_settings (tenant_id, is_active, stamp_goal, stamp_prize, panel_password_hash)
+     VALUES ($1::uuid, $2, 10, '1 Serviço ou Brinde Especial Grátis', $3)
+     ON CONFLICT (tenant_id) DO UPDATE SET
+       panel_password_hash = EXCLUDED.panel_password_hash,
+       is_active = CASE WHEN $2 THEN true ELSE public.club_settings.is_active END`,
+    [tenantId, activateClub, hash]
+  );
+}
+
 export async function getClubDashboardData(
   tenantId: string,
   periodDays = 30
 ): Promise<ClubDashboardDTO> {
-  await requireOwnedTenant(tenantId);
-  await ensureClubSchema();
+  await requireClubManagerAccess(tenantId);
 
   const safeDays = [7, 30, 90, 365].includes(periodDays) ? periodDays : 30;
 
@@ -469,8 +626,10 @@ export async function getClubDashboardData(
     [tenantId]
   );
 
-  const [settingsRow] = await query<ClubSettings>(
-    'SELECT * FROM public.club_settings WHERE tenant_id = $1::uuid LIMIT 1',
+  const [settingsRow] = await query<ClubSettings & { panel_password_hash?: string | null }>(
+    `SELECT tenant_id, is_active, stamp_goal, stamp_prize, welcome_text, require_whatsapp_code,
+            pin_mode, fixed_pin, pin_salt, panel_password_hash, created_at, updated_at
+     FROM public.club_settings WHERE tenant_id = $1::uuid LIMIT 1`,
     [tenantId]
   );
 
@@ -524,9 +683,23 @@ export async function getClubDashboardData(
   );
 
   const cashierPin = await resolveCurrentCashierPin(settingsRow!);
+  const hasPanelPassword = Boolean(settingsRow?.panel_password_hash);
+  const safeSettings: ClubSettings = {
+    tenant_id: settingsRow!.tenant_id,
+    is_active: settingsRow!.is_active,
+    stamp_goal: settingsRow!.stamp_goal,
+    stamp_prize: settingsRow!.stamp_prize,
+    welcome_text: settingsRow!.welcome_text,
+    require_whatsapp_code: settingsRow!.require_whatsapp_code,
+    pin_mode: settingsRow!.pin_mode,
+    fixed_pin: settingsRow!.fixed_pin,
+    created_at: settingsRow!.created_at,
+    updated_at: settingsRow!.updated_at
+  };
 
   return {
     period_days: safeDays,
+    has_panel_password: hasPanelPassword,
     cashier_pin: cashierPin,
     metrics: {
       total_members: Number(kpi?.total_members || 0),
@@ -536,7 +709,7 @@ export async function getClubDashboardData(
       prizes_redeemed: Number(kpi?.prizes_redeemed || 0),
       prizes_expired: Number(kpi?.prizes_expired || 0)
     },
-    settings: settingsRow!,
+    settings: safeSettings,
     slots,
     members,
     prizes
@@ -553,6 +726,7 @@ export async function saveClubConfiguration(
     require_whatsapp_code: boolean;
     pin_mode: ClubPinMode;
     fixed_pin: string | null;
+    new_panel_password?: string;
     slots: Array<{
       id?: string;
       label: string;
@@ -563,14 +737,17 @@ export async function saveClubConfiguration(
     }>;
   }
 ): Promise<ClubDashboardDTO> {
-  await requireOwnedTenant(tenantId);
-  await ensureClubSchema();
+  await requireClubManagerAccess(tenantId);
+
+  const nextHash = payload.new_panel_password?.trim()
+    ? await hashClubPanelPassword(payload.new_panel_password.trim())
+    : null;
 
   await query(
     `INSERT INTO public.club_settings (
-       tenant_id, is_active, stamp_goal, stamp_prize, welcome_text, require_whatsapp_code, pin_mode, fixed_pin
+       tenant_id, is_active, stamp_goal, stamp_prize, welcome_text, require_whatsapp_code, pin_mode, fixed_pin, panel_password_hash
      )
-     VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8)
+     VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (tenant_id) DO UPDATE SET
        is_active = EXCLUDED.is_active,
        stamp_goal = EXCLUDED.stamp_goal,
@@ -578,7 +755,8 @@ export async function saveClubConfiguration(
        welcome_text = EXCLUDED.welcome_text,
        require_whatsapp_code = EXCLUDED.require_whatsapp_code,
        pin_mode = EXCLUDED.pin_mode,
-       fixed_pin = EXCLUDED.fixed_pin`,
+       fixed_pin = EXCLUDED.fixed_pin,
+       panel_password_hash = COALESCE($9, public.club_settings.panel_password_hash)`,
     [
       tenantId,
       payload.is_active,
@@ -587,9 +765,17 @@ export async function saveClubConfiguration(
       payload.welcome_text,
       payload.require_whatsapp_code,
       payload.pin_mode,
-      payload.pin_mode === 'fixed' ? payload.fixed_pin : null
+      payload.pin_mode === 'fixed' ? payload.fixed_pin : null,
+      nextHash
     ]
   );
+
+  if (nextHash) {
+    const existingSession = await getClubPanelSessionTag(tenantId);
+    if (existingSession) {
+      await setClubPanelSession(tenantId, await computePasswordTag(nextHash));
+    }
+  }
 
   const keptIds: string[] = [];
   for (let i = 0; i < payload.slots.length; i += 1) {
@@ -631,8 +817,7 @@ export async function saveClubConfiguration(
 }
 
 export async function rotateClubDailyPin(tenantId: string): Promise<ClubDashboardDTO> {
-  await requireOwnedTenant(tenantId);
-  await ensureClubSchema();
+  await requireClubManagerAccess(tenantId);
   await query(
     `UPDATE public.club_settings
      SET pin_salt = gen_random_uuid()::text
@@ -650,13 +835,13 @@ export async function redeemClubPrize(
   reason: string;
   prize: ClubPrize;
 }> {
-  const { user } = await requireOwnedTenant(tenantId);
+  const { actorId } = await requireClubManagerAccess(tenantId);
   try {
     const rows = await query<{
       res: { ok: boolean; reason: string; prize: ClubPrize };
     }>(
       'SELECT public.club_redeem_prize($1::uuid, $2::text, $3::uuid) AS res',
-      [tenantId, code, user.id]
+      [tenantId, code, actorId]
     );
     const res = rows[0]?.res;
     if (!res) throw new AccessError(503, 'Erro ao processar baixa do prêmio.');
@@ -677,6 +862,7 @@ export async function getSuperAdminClubOverview(): Promise<ClubAdminSummaryDTO[]
     slug: string;
     name: string;
     is_active: boolean;
+    has_panel_password: boolean;
     stamp_goal: number;
     total_members: string;
     total_visits: string;
@@ -688,6 +874,7 @@ export async function getSuperAdminClubOverview(): Promise<ClubAdminSummaryDTO[]
        t.slug,
        t.name,
        COALESCE(cs.is_active, false) AS is_active,
+       (cs.panel_password_hash IS NOT NULL) AS has_panel_password,
        COALESCE(cs.stamp_goal, 10) AS stamp_goal,
        (SELECT count(*) FROM public.club_members m WHERE m.tenant_id = t.id) AS total_members,
        (SELECT count(*) FROM public.club_visits v WHERE v.tenant_id = t.id) AS total_visits,
@@ -704,6 +891,7 @@ export async function getSuperAdminClubOverview(): Promise<ClubAdminSummaryDTO[]
     slug: r.slug,
     name: r.name,
     is_active: Boolean(r.is_active),
+    has_panel_password: Boolean(r.has_panel_password),
     stamp_goal: Number(r.stamp_goal || 10),
     total_members: Number(r.total_members || 0),
     total_visits: Number(r.total_visits || 0),
