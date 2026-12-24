@@ -9,5 +9,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!record) notFound();
   if (record.unavailable) return <main className="min-h-screen bg-zinc-950 text-white p-8 flex items-center justify-center"><p>Esta página está temporariamente indisponível. Entre em contato diretamente com o estabelecimento.</p></main>;
   const { src } = await searchParams;
-  return <MicroPageClient demo={record.demo} tenant={record.tenant} modules={record.modules} accessSource={src === 'nfc' ? 'nfc' : src === 'qr' ? 'qr' : 'direct'} />;
+  return <MicroPageClient demo={record.demo} tenant={record.tenant} modules={record.modules} club={record.club} accessSource={src === 'nfc' ? 'nfc' : src === 'qr' ? 'qr' : 'direct'} />;
 }

@@ -55,7 +55,16 @@ export async function listManagedTenants() {
 
 export async function getPublicTenant(value: string, byId = false) {
   const demo = getDemoTenant(value, byId);
-  if (demo) return demo;
+  if (demo) {
+    return {
+      ...demo,
+      club: {
+        enabled: true,
+        stamp_goal: 10,
+        stamp_prize: '1 Serviço ou Brinde Especial Grátis'
+      }
+    };
+  }
   const data = await query<DBTenant>(
     'SELECT * FROM public.tenants WHERE '+(byId ? 'id=$1::uuid' : 'slug=$1')+' LIMIT 1',
     [value]
@@ -68,12 +77,29 @@ export async function getPublicTenant(value: string, byId = false) {
     'SELECT id,tenant_id,module_type,title,is_active,config_data,order_index FROM public.tenant_modules WHERE tenant_id=$1::uuid AND is_active=true ORDER BY order_index',
     [tenant.id]
   );
+  let club: { enabled: boolean; stamp_goal: number; stamp_prize: string } | undefined;
+  try {
+    const clubRows = await query<{ is_active: boolean; stamp_goal: number; stamp_prize: string }>(
+      'SELECT is_active, stamp_goal, stamp_prize FROM public.club_settings WHERE tenant_id = $1::uuid LIMIT 1',
+      [tenant.id]
+    );
+    if (clubRows[0]?.is_active) {
+      club = {
+        enabled: true,
+        stamp_goal: Number(clubRows[0].stamp_goal || 10),
+        stamp_prize: clubRows[0].stamp_prize || 'Prêmio Especial'
+      };
+    }
+  } catch {
+    // Tabela club_settings ainda não migrada no ambiente
+  }
   const plan = PLAN_LIMITS[tenant.plan_tier as keyof typeof PLAN_LIMITS];
   const allowed = plan?.allowedModules || PLAN_LIMITS.starter.allowedModules;
   return {
     unavailable: false as const, demo: Boolean(tenant.is_demo),
     tenant: toPublicTenantDTO(tenant),
-    modules: sanitizePublicModules(modules).filter(m => allowed.includes(m.module_type)).slice(0,plan?.maxActiveModules || 3)
+    modules: sanitizePublicModules(modules).filter(m => allowed.includes(m.module_type)).slice(0,plan?.maxActiveModules || 3),
+    club
   };
 }
 

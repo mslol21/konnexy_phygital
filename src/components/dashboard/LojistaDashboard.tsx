@@ -38,11 +38,13 @@ import {
   Store,
   Plus,
   Trash2,
-  ImagePlus
+  ImagePlus,
+  Gift
 } from 'lucide-react';
 import { BACKGROUND_PALETTES } from '@/lib/background-palettes';
 import { GoogleBusinessFinder } from '@/components/dashboard/GoogleBusinessFinder';
 import { ModuleExtraFields } from '@/components/dashboard/ModuleExtraFields';
+import { ClubeDashboardPanel } from '@/components/dashboard/ClubeDashboardPanel';
 import type { ModuleType, Tenant, TenantModule, BackgroundTheme } from '@/types/phygital';
 
 const MODULE_META: Record<
@@ -102,6 +104,9 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
   const requestedSlug = searchParams.get('tenant') || Object.keys(initialRecords)[0];
 
   const [isDark, setIsDark] = useState(true);
+  const [activeTab, setActiveTab] = useState<'tag' | 'clube'>(
+    searchParams.get('tab') === 'clube' ? 'clube' : 'tag'
+  );
   const [saving, setSaving] = useState(false);
   const [allTenantsMap, setAllTenantsMap] = useState<Record<string, TenantFullRecord>>(
     initialRecords
@@ -343,9 +348,46 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
             </div>
           </header>
 
-          {/* =================================================================
-           * 1. OVERVIEW & ANALYTICS DO PERFIL ATUAL
-           * ================================================================= */}
+          {/* SELETOR DE MÓDULO PRINCIPAL: CARTÃO DIGITAL vs CLUBE KONNEXY */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('tag')}
+              className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold transition ${
+                activeTab === 'tag'
+                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-sm'
+                  : 'border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+              Cartão Digital & Módulos
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('clube')}
+              className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold transition ${
+                activeTab === 'clube'
+                  ? 'bg-gradient-to-r from-[#00C2A8] to-[#00C8FF] text-[#07111F] shadow-[0_8px_24px_-6px_rgba(0,200,255,0.45)]'
+                  : 'border border-[#00C8FF]/30 bg-[#0B1F3A]/90 text-[#00C8FF] hover:bg-[#0B1F3A]'
+              }`}
+            >
+              <Gift className="h-4 w-4" />
+              Clube Konnexy (Fidelidade + Roleta)
+            </button>
+          </div>
+
+          {activeTab === 'clube' ? (
+            <ClubeDashboardPanel
+              tenantId={tenantProfile.id}
+              tenantSlug={tenantProfile.slug}
+              tenantName={tenantProfile.name}
+            />
+          ) : (
+            <>
+              {/* =================================================================
+               * 1. OVERVIEW & ANALYTICS DO PERFIL ATUAL
+               * ================================================================= */}
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 p-5 shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
@@ -1028,6 +1070,8 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
             primaryColor={tenantProfile.primary_color}
             logoUrl={tenantProfile.logo_url}
           />
+            </>
+          )}
         </div>
       </div>
     </fieldset>

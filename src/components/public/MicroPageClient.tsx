@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Sun, Moon, ExternalLink, MessageCircle, Sparkles } from 'lucide-react';
+import { Sun, Moon, ExternalLink, MessageCircle, Sparkles, Gift, ChevronRight } from 'lucide-react';
 import { NeonGradientCard } from '@/components/magicui/neon-gradient-card';
 import { GoogleGLogo, GoogleReviewBackground } from '@/components/public/GoogleReviewBrand';
 import { HeroProfileCard } from '@/components/public/HeroProfileCard';
@@ -43,12 +44,14 @@ export function MicroPageClient({
   tenant,
   modules,
   accessSource,
-  demo = false
+  demo = false,
+  club
 }: {
   demo?: boolean;
   tenant: Tenant;
   modules: TenantModule[];
   accessSource: AccessSource;
+  club?: { enabled: boolean; stamp_goal: number; stamp_prize: string };
 }) {
   const [dark, setDark] = useState((tenant.background_theme || 'dark') === 'dark');
   const tracked = useRef(false);
@@ -161,6 +164,38 @@ export function MicroPageClient({
 
                 </div>
               </NeonGradientCard>
+            )}
+
+            {club?.enabled && (
+              <Link
+                href={`/clube/${tenant.slug}?src=${accessSource}`}
+                className="group relative block overflow-hidden rounded-3xl border border-[#00C8FF]/40 bg-[#07111F] p-5 text-white shadow-[0_18px_40px_-14px_rgba(0,200,255,0.45)] transition hover:border-[#00C8FF]/70"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 90% 10%, rgba(0, 200, 255, 0.24), transparent 55%), radial-gradient(rgba(0, 194, 168, 0.14) 1px, transparent 1px)',
+                  backgroundSize: '100% 100%, 18px 18px'
+                }}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#00C2A8] to-[#00C8FF] text-[#07111F] shadow-lg">
+                      <Gift className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#00C2A8]/15 border border-[#00C2A8]/35 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#00C2A8]">
+                        Clube Konnexy
+                      </span>
+                      <h3 className="mt-1 text-base font-extrabold tracking-tight text-white truncate">
+                        Fidelidade & Roleta de Prêmios
+                      </h3>
+                      <p className="text-xs text-slate-300 truncate">
+                        Junte {club.stamp_goal} carimbos e gire a roleta nesta visita
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-[#00C8FF] transition-transform group-hover:translate-x-1" />
+                </div>
+              </Link>
             )}
 
             <BentoModulesGrid tenant={tenant} modules={modules} demo={demo} accessSource={accessSource} />

@@ -30,10 +30,13 @@ import {
   QrCode,
   X,
   ArrowUpRight,
-  Settings2
+  Settings2,
+  Gift,
+  Copy
 } from 'lucide-react';
 import { GoogleBusinessFinder } from '@/components/dashboard/GoogleBusinessFinder';
 import type { Tenant, TenantStatus, PlanTier } from '@/types/phygital';
+import type { ClubAdminSummaryDTO } from '@/types/clube';
 
 const STATUS_BADGES: Record<
   TenantStatus,
@@ -70,6 +73,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
   const [statusFilter, setStatusFilter] = useState<'all' | TenantStatus>('all');
   const [selectedTenantForStudio, setSelectedTenantForStudio] = useState<Tenant | null>(null);
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
+  const [clubMap, setClubMap] = useState<Record<string, ClubAdminSummaryDTO>>({});
 
   const [newTenantForm, setNewTenantForm] = useState({
     name: '',
@@ -92,6 +96,51 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
       setIsProvisionModalOpen(true);
     }
   }, []);
+
+  useEffect(() => {
+    fetch('/api/manage/clube/admin', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { stores?: ClubAdminSummaryDTO[] } | null) => {
+        if (!json?.stores) return;
+        setClubMap(Object.fromEntries(json.stores.map((s) => [s.tenant_id, s])));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleClub = async (tenantId: string, nextActive: boolean) => {
+    try {
+      const res = await fetch('/api/manage/clube/admin', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant_id: tenantId, is_active: nextActive })
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Erro ao alterar Clube Konnexy.');
+        return;
+      }
+      if (json.stores) {
+        setClubMap(
+          Object.fromEntries(
+            (json.stores as ClubAdminSummaryDTO[]).map((s) => [s.tenant_id, s])
+          )
+        );
+      }
+      toast.success(nextActive ? 'Clube Konnexy ativado na loja.' : 'Clube Konnexy desativado.');
+    } catch {
+      toast.error('Erro de conexão ao atualizar Clube Konnexy.');
+    }
+  };
+
+  const copyClubLink = async (slug: string) => {
+    try {
+      const url = `${window.location.origin}/clube/${slug}?src=nfc`;
+      await navigator.clipboard.writeText(url);
+      toast.success('Link do Clube copiado!', { description: url });
+    } catch {
+      toast.error('Não foi possível copiar o link do Clube.');
+    }
+  };
 
   const tenants = Object.values(tenantsMap).map((r) => r.tenant);
 
@@ -479,6 +528,39 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                         </div>
                       </div>
 
+                      {/* Clube Konnexy (Resumo & Controle Rápido) */}
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#00C8FF]/25 bg-[#07111F] px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 font-bold text-[#00C8FF]">
+                            <Gift className="h-3.5 w-3.5" /> Clube Konnexy
+                          </span>
+                          <p className="text-[11px] text-slate-300 truncate">
+                            {clubMap[t.id]?.total_members ?? 0} clientes · {clubMap[t.id]?.total_visits ?? 0} visitas · {clubMap[t.id]?.prizes_pending ?? 0} pend.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleClub(t.id, !(clubMap[t.id]?.is_active))}
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                              clubMap[t.id]?.is_active
+                                ? 'bg-[#00C2A8] text-[#07111F]'
+                                : 'border border-white/15 bg-[#0B1F3A] text-slate-300'
+                            }`}
+                          >
+                            {clubMap[t.id]?.is_active ? 'Ativo' : 'Ativar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void copyClubLink(t.slug)}
+                            aria-label={`Copiar link do Clube de ${t.name}`}
+                            className="rounded-lg border border-white/15 bg-[#0B1F3A] p-1.5 text-[#00C8FF]"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
                       {/* Botões de Ação Mobile */}
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         <Link
@@ -524,6 +606,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                       <th className="pb-3">Plano & Limites</th>
                       <th className="pb-3">Mensalidade (MRR)</th>
                       <th className="pb-3">Tráfego 30d</th>
+                      <th className="pb-3">Clube Konnexy</th>
                       <th className="pb-3 text-right pr-2">Ações Super Admin</th>
                     </tr>
                   </thead>
@@ -624,6 +707,34 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                             </div>
                             <div className="text-[11px] text-amber-400">
                               ★ {t.google_clicks_30d ?? 0} cliques para o Google
+                            </div>
+                          </td>
+
+                          {/* Clube Konnexy */}
+                          <td className="py-4 pr-4">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleClub(t.id, !(clubMap[t.id]?.is_active))}
+                                className={`rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
+                                  clubMap[t.id]?.is_active
+                                    ? 'bg-[#00C2A8]/20 text-[#00C2A8] border border-[#00C2A8]/40'
+                                    : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
+                                }`}
+                              >
+                                {clubMap[t.id]?.is_active ? 'Clube Ativo' : 'Ativar Clube'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void copyClubLink(t.slug)}
+                                title="Copiar link /clube/[slug]"
+                                className="rounded-lg border border-zinc-800 bg-zinc-950 p-1 text-[#00C8FF] hover:border-[#00C8FF]/40"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <div className="mt-1 text-[11px] text-zinc-400">
+                              {clubMap[t.id]?.total_members ?? 0} cli · {clubMap[t.id]?.total_visits ?? 0} vis · {clubMap[t.id]?.prizes_pending ?? 0} pend.
                             </div>
                           </td>
 

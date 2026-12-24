@@ -64,6 +64,16 @@ Depois de migrar:
 - Exemplos continuam em `/r/barbearia-premium` e nas outras rotas existentes, identificados como fictícios. Seus dados são fixtures locais explícitas, independentes de Supabase, sessão e migrações; esses endereços são reservados. Nenhum cliente real recebe dados de demonstração como fallback. Suas ações ficam desativadas e não entram nas métricas ou mensalidades.
 - Placas novas usam `/t/UUID?src=nfc` ou `?src=qr`. A rota consulta o slug atual sem cache permanente. Exportação bloqueada enquanto não houver domínio configurado.
 
+## Clube Konnexy (Fidelidade + Roleta de Prêmios)
+
+O módulo **Clube Konnexy** roda nativamente sobre o **Neon PostgreSQL + Neon Auth** já conectado ao Konnexy Tag:
+
+- **Página do cliente final**: `/clube/[slug]` (acessível direto pela plaquinha ou pelo botão de destaque em `/r/[slug]`), com cartão de carimbos visual, roleta sorteada exclusivamente no servidor (`selectWeightedSlot` + `club_spin_wheel`), trava anti-abuso de 12h por loja e códigos de prêmio `KX-XXXXXX` com validade de 7 dias.
+- **Painel do Lojista**: aba **Clube Konnexy** dentro de `/dashboard` (`/dashboard?tab=clube`) para dar baixa por código, visualizar clientes (com link direto `wa.me` e exportação CSV) e configurar meta de carimbos e fatias/pesos da roleta.
+- **Super Admin**: visão consolidada por loja e ativação rápida em `/admin` (`/super-admin`).
+- **Provisionamento no Neon**: as tabelas e funções `club_*` são auto-provisionadas de forma idempotente via `ensureClubSchema()` usando a `DATABASE_URL` do Neon. Se preferir aplicar manualmente no Neon SQL Editor, utilize `supabase/migrations/20261224110000_clube_konnexy.sql` (compatível com Neon puro) e, opcionalmente, `supabase/seed_clube_estetica.sql` para criar a loja de estética exemplo (`/clube/estetica-lumina`).
+- **Deploy na Vercel**: basta manter `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` e `NEXT_PUBLIC_APP_URL` configuradas na Vercel (sem necessidade de Supabase) e fazer push na branch `main`.
+
 ## Validação
 
 ```sh

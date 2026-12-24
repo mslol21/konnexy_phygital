@@ -9,5 +9,11 @@ export default defineConfig({
     'sonner': local('./src/lib/ui-primitives/sonner.tsx'),
     'framer-motion': local('./src/lib/ui-primitives/framer-motion.tsx'),
   } },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'], hookTimeout: 30000 },
+  test: {
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+    hookTimeout: 60000,
+    fileParallelism: false,
+    server: { deps: { inline: ['@neondatabase/auth'] } }
+  },
 });
