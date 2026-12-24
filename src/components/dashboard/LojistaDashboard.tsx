@@ -54,47 +54,47 @@ const MODULE_META: Record<
   google_reviews: {
     label: 'Reputação Ativa (Avaliações no Google)',
     description: 'Permite avaliar no Google e conversar com a empresa sem filtro por nota.',
-    upsellBadge: 'Incluso na Placa (R$ 80)'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   whatsapp_direct: {
     label: 'WhatsApp Direto com Mensagem Pronta',
     description: 'Botão de conversão rápida para agendamentos, pedidos e atendimento.',
-    upsellBadge: 'Incluso na Placa (R$ 80)'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   social_links: {
     label: 'Hub de Redes Sociais (Instagram / TikTok)',
     description: 'Transforma clientes presenciais do balcão em seguidores recorrentes.',
-    upsellBadge: 'Incluso na Placa (R$ 80)'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   pix_facil: {
     label: 'Pix Fácil: QR estático e chave copiável',
     description: 'Exibe a chave Pix para copiar e usar no aplicativo do banco.',
-    upsellBadge: '+ R$ 14,90/mês'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   wifi_facil: {
     label: 'Wi-Fi Fácil com QR de Conexão Automática',
     description: 'Exibe SSID e gera QR Code nativo para conectar sem digitar senha.',
-    upsellBadge: '+ R$ 14,90/mês'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   cardapio_link: {
     label: 'Cardápio / Carta de Serviços em PDF ou Link',
     description: 'Abertura fluida em Drawer inferior ou cardápio externo.',
-    upsellBadge: '+ R$ 14,90/mês'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   catalogo_produtos: {
     label: 'Vitrine & Catálogo Digital em Drawer',
     description: 'Exibe destaques, combos e serviços em Sheet deslizante com preços.',
-    upsellBadge: '+ R$ 14,90/mês'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   site_institucional: {
     label: 'Site Oficial / Link Institucional',
     description: 'Cartão de redirecionamento para o site ou sistema de agendamento externo.',
-    upsellBadge: '+ R$ 14,90/mês'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   },
   custom_link: {
     label: 'Link Personalizado Extra',
     description: 'Botão customizado para campanhas, sorteios ou pesquisa de satisfação.',
-    upsellBadge: '+ R$ 14,90/mês'
+    upsellBadge: 'Incluso na Tag (R$ 99,90)'
   }
 };
 

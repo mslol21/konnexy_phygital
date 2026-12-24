@@ -50,7 +50,7 @@ beforeAll(async () => {
         nicho: 'Estética',
         primary_color: '#00C8FF',
         plan_tier: 'pro',
-        mrr_cents: 1490,
+        mrr_cents: 2990,
         owner_id: ownerA,
         owner_email: `${ownerA}@example.test`
       })
@@ -68,7 +68,7 @@ beforeAll(async () => {
         nicho: 'Barbearia',
         primary_color: '#D97706',
         plan_tier: 'pro',
-        mrr_cents: 1490,
+        mrr_cents: 2990,
         owner_id: ownerB,
         owner_email: `${ownerB}@example.test`
       })

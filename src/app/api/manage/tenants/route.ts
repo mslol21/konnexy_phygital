@@ -5,6 +5,7 @@ import { assertSameOrigin, readJson, apiError } from '@/lib/api';
 import { listManagedTenants } from '@/lib/tenants';
 import { tenantSchema } from '@/lib/schemas/tenant';
 import { PLAN_LIMITS } from '@/lib/auth/rbac';
+import { toggleTenantClubActive } from '@/lib/clube/service';
 
 export async function GET() {
   try { return NextResponse.json({ records: await listManagedTenants() }, { headers: {'Cache-Control':'private, no-store'} }); }
@@ -30,6 +31,13 @@ export async function POST(req: NextRequest) {
       [user.id,JSON.stringify(payload)]
     );
     await query('UPDATE public.tenants SET background_theme=$1 WHERE id=$2::uuid', [tenant.background_theme || 'dark',result[0].id]);
+    if (PLAN_LIMITS[plan].includesClub) {
+      try {
+        await toggleTenantClubActive(result[0].id, true);
+      } catch {
+        // Auto-ativação resiliente
+      }
+    }
     return NextResponse.json({id:result[0].id,records:await listManagedTenants()},{status:201});
   } catch (error) {
     if (String(error).includes('23505') || String(error).includes('duplicate key'))

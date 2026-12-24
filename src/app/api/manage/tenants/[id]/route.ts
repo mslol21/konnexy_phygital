@@ -6,6 +6,7 @@ import { AccessError } from '@/lib/auth/session';
 import { assertSameOrigin, readJson, apiError } from '@/lib/api';
 import { saveTenantSchema } from '@/lib/schemas/tenant';
 import { PLAN_LIMITS } from '@/lib/auth/rbac';
+import { toggleTenantClubActive } from '@/lib/clube/service';
 
 export async function PUT(req:NextRequest,context:{params:Promise<{id:string}>}) {
   try {
@@ -27,6 +28,13 @@ export async function PUT(req:NextRequest,context:{params:Promise<{id:string}>})
     await query('SELECT public.save_managed_tenant($1::uuid,$2::uuid,$3::jsonb,$4::jsonb) AS id',
       [user.id,id,JSON.stringify(tenant),JSON.stringify(modules)]);
     await query('UPDATE public.tenants SET background_theme=$1 WHERE id=$2::uuid', [input.tenant.background_theme || 'dark',id]);
+    if (role === 'super_admin' && plan !== current.plan_tier && PLAN_LIMITS[plan].includesClub) {
+      try {
+        await toggleTenantClubActive(id, true);
+      } catch {
+        // Auto-ativação resiliente
+      }
+    }
     return NextResponse.json({records:await listManagedTenants()});
   } catch(error) {
     if (String(error).includes('23505') || String(error).includes('duplicate key'))

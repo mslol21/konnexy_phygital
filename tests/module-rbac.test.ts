@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PLAN_LIMITS } from '@/lib/auth/rbac';
-import type { ModuleType, PlanTier } from '@/types/phygital';
+import type { ModuleType } from '@/types/phygital';
 
-describe('Plan RBAC & 9 Modules Consistency Matrix', () => {
+describe('Plan RBAC & Official Pricing Table', () => {
   const allNineModules: ModuleType[] = [
     'google_reviews',
     'whatsapp_direct',
@@ -20,35 +20,36 @@ describe('Plan RBAC & 9 Modules Consistency Matrix', () => {
     expect(new Set(allNineModules).size).toBe(9);
   });
 
-  it('enforces Starter tier boundaries (R$ 80 upfront, R$ 0/mo, max 3 modules)', () => {
-    const starter = PLAN_LIMITS.starter;
-    expect(starter.upfrontPriceCents).toBe(8000);
-    expect(starter.monthlyPriceCents).toBe(0);
-    expect(starter.maxActiveModules).toBe(3);
-    expect(starter.allowedModules).toEqual(['google_reviews', 'whatsapp_direct', 'social_links']);
-    expect(starter.allowedModules.includes('pix_facil')).toBe(false);
-    expect(starter.allowedModules.includes('wifi_facil')).toBe(false);
-  });
-
-  it('enforces Pro tier boundaries (R$ 14,90/mo, all modules unlocked)', () => {
-    const pro = PLAN_LIMITS.pro;
-    expect(pro.upfrontPriceCents).toBe(8000);
-    expect(pro.monthlyPriceCents).toBe(1490);
-    expect(pro.maxActiveModules).toBe(9);
-    expect(pro.allowedModules.length).toBe(9);
-    expect(pro.allowedModules.includes('pix_facil')).toBe(true);
-    expect(pro.allowedModules.includes('wifi_facil')).toBe(true);
-    expect(pro.allowedModules.includes('cardapio_link')).toBe(true);
-    expect(pro.allowedModules.includes('catalogo_produtos')).toBe(true);
-  });
-
-  it('enforces Enterprise tier boundaries (multi-store, all 9 modules)', () => {
-    const enterprise = PLAN_LIMITS.enterprise;
-    expect(enterprise.monthlyPriceCents).toBe(1490);
-    expect(enterprise.maxActiveModules).toBe(9);
-    expect(enterprise.allowedModules.length).toBe(9);
+  it('enforces Konnexy Tag (starter): R$ 99,90 upfront, R$ 0/mo, all 9 tag modules, no club', () => {
+    const tag = PLAN_LIMITS.starter;
+    expect(tag.upfrontPriceCents).toBe(9990);
+    expect(tag.monthlyPriceCents).toBe(0);
+    expect(tag.firstMonthFree).toBe(false);
+    expect(tag.includesClub).toBe(false);
+    expect(tag.maxActiveModules).toBe(9);
     allNineModules.forEach((mod) => {
-      expect(enterprise.allowedModules.includes(mod)).toBe(true);
+      expect(tag.allowedModules.includes(mod)).toBe(true);
+    });
+  });
+
+  it('enforces Clube Konnexy (pro): R$ 149,90 activation + R$ 29,90/mo, includes club', () => {
+    const clube = PLAN_LIMITS.pro;
+    expect(clube.upfrontPriceCents).toBe(14990);
+    expect(clube.monthlyPriceCents).toBe(2990);
+    expect(clube.firstMonthFree).toBe(false);
+    expect(clube.includesClub).toBe(true);
+    expect(clube.maxActiveModules).toBe(9);
+  });
+
+  it('enforces Combo Tag + Clube (enterprise): R$ 199,90 activation + R$ 29,90/mo with 1st month free', () => {
+    const combo = PLAN_LIMITS.enterprise;
+    expect(combo.upfrontPriceCents).toBe(19990);
+    expect(combo.monthlyPriceCents).toBe(2990);
+    expect(combo.firstMonthFree).toBe(true);
+    expect(combo.includesClub).toBe(true);
+    expect(combo.maxActiveModules).toBe(9);
+    allNineModules.forEach((mod) => {
+      expect(combo.allowedModules.includes(mod)).toBe(true);
     });
   });
 });

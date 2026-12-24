@@ -29,7 +29,7 @@ VALUES (
     '5511998765432',
     'active',
     'pro',
-    1490,
+    2990,
     true,
     false
 )

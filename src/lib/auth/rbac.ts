@@ -1,15 +1,25 @@
 import type { PlanTier, ModuleType } from '@/types/phygital';
 
+export const ALL_TAG_MODULES: ModuleType[] = [
+  'google_reviews',
+  'whatsapp_direct',
+  'pix_facil',
+  'wifi_facil',
+  'cardapio_link',
+  'catalogo_produtos',
+  'social_links',
+  'site_institucional',
+  'custom_link'
+];
+
 /**
- * Matriz de Permissões de Módulos e Preços por Plano
- *
- * Modelo de Cobrança Oficial:
- * - Placa Base (Starter): R$ 80,00 Pagamento Único, SEM MENSALIDADE (R$ 0,00/mês).
- *   Inclui a placa física acrílica NFC/QR e as 3 ferramentas essenciais de balcão:
- *   Google Reviews, WhatsApp Direto e Redes Sociais.
- * - Mais Funções (Pro): R$ 14,90/mês de assinatura recorrente opcional.
- *   Libera todos os 9 módulos do ecossistema: Pix Fácil com QR EMVCo, Wi-Fi sem senha,
- *   Cardápio Digital, Catálogo/Vitrine, Site Institucional e Link Customizado.
+ * Matriz Oficial de Planos e Preços Konnexy:
+ * - Konnexy Tag (starter): R$ 99,90 pagamento único, sem mensalidade (R$ 0,00/mês).
+ *   Inclui a placa física NFC/QR e todos os 9 módulos do Cartão Digital.
+ * - Clube Konnexy (pro): R$ 149,90 de ativação + R$ 29,90/mês.
+ *   Inclui o Clube de Fidelidade + Roleta de Prêmios + Painel da Loja.
+ * - Combo Tag + Clube (enterprise): R$ 199,90 de ativação + R$ 29,90/mês (1º mês grátis).
+ *   Inclui a Placa Konnexy Tag completa + Clube Konnexy integrado.
  */
 export const PLAN_LIMITS: Record<
   PlanTier,
@@ -18,57 +28,48 @@ export const PLAN_LIMITS: Record<
     description: string;
     upfrontPriceCents: number;
     monthlyPriceCents: number;
+    firstMonthFree: boolean;
+    includesClub: boolean;
     maxActiveModules: number;
     allowedModules: ModuleType[];
     badgeColor: string;
   }
 > = {
   starter: {
-    name: 'Placa Base (Sem Mensalidade)',
-    description: 'R$ 80,00 pagamento único pela placa física. Sem mensalidade obrigatória.',
-    upfrontPriceCents: 8000, // R$ 80,00 taxa única
+    name: 'Konnexy Tag (Sem Mensalidade)',
+    description:
+      'R$ 99,90 pagamento único, sem mensalidade. Placa NFC/QR + Cartão Digital completo.',
+    upfrontPriceCents: 9990, // R$ 99,90 pagamento único
     monthlyPriceCents: 0, // R$ 0,00/mês
-    maxActiveModules: 3,
-    allowedModules: ['google_reviews', 'whatsapp_direct', 'social_links'],
+    firstMonthFree: false,
+    includesClub: false,
+    maxActiveModules: 9,
+    allowedModules: ALL_TAG_MODULES,
     badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
   },
   pro: {
-    name: 'Mais Funções (+ R$ 14,90/mês)',
-    description: 'Todas as ferramentas liberadas por apenas R$ 14,90/mês.',
-    upfrontPriceCents: 8000, // R$ 80,00 da placa
-    monthlyPriceCents: 1490, // R$ 14,90/mês
+    name: 'Clube Konnexy (Fidelidade + Roleta)',
+    description:
+      'R$ 149,90 de ativação + R$ 29,90/mês. Fidelidade digital, roleta de prêmios e painel da loja.',
+    upfrontPriceCents: 14990, // R$ 149,90 ativação
+    monthlyPriceCents: 2990, // R$ 29,90/mês
+    firstMonthFree: false,
+    includesClub: true,
     maxActiveModules: 9,
-    allowedModules: [
-      'google_reviews',
-      'whatsapp_direct',
-      'pix_facil',
-      'wifi_facil',
-      'cardapio_link',
-      'catalogo_produtos',
-      'social_links',
-      'site_institucional',
-      'custom_link'
-    ],
-    badgeColor: 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+    allowedModules: ALL_TAG_MODULES,
+    badgeColor: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
   },
   enterprise: {
-    name: 'Redes & Franquias',
-    description: 'Multi-lojas, relatórios unificados e suporte prioritário.',
-    upfrontPriceCents: 8000,
-    monthlyPriceCents: 1490, // R$ 14,90/mês por ponto ativo
+    name: 'Combo Tag + Clube (1º Mês Grátis)',
+    description:
+      'R$ 199,90 de ativação + R$ 29,90/mês com 1º mês grátis. Placa Tag completa + Clube Konnexy.',
+    upfrontPriceCents: 19990, // R$ 199,90 ativação
+    monthlyPriceCents: 2990, // R$ 29,90/mês (1º mês grátis)
+    firstMonthFree: true,
+    includesClub: true,
     maxActiveModules: 9,
-    allowedModules: [
-      'google_reviews',
-      'whatsapp_direct',
-      'pix_facil',
-      'wifi_facil',
-      'cardapio_link',
-      'catalogo_produtos',
-      'social_links',
-      'site_institucional',
-      'custom_link'
-    ],
-    badgeColor: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
+    allowedModules: ALL_TAG_MODULES,
+    badgeColor: 'bg-amber-500/15 text-amber-400 border-amber-500/30'
   }
 };
 

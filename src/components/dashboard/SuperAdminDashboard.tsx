@@ -102,7 +102,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
     }
   }, []);
 
-  useEffect(() => {
+  const refreshClubOverview = () => {
     fetch('/api/manage/clube/admin', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { stores?: ClubAdminSummaryDTO[] } | null) => {
@@ -110,6 +110,10 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
         setClubMap(Object.fromEntries(json.stores.map((s) => [s.tenant_id, s])));
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshClubOverview();
   }, []);
 
   const handleToggleClub = async (tenantId: string, nextActive: boolean) => {
@@ -226,6 +230,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
     setSaving(true);
     try {
       setTenantsMap(await saveTenant(record));
+      refreshClubOverview();
       toast.success('Alteração salva.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível salvar.');
@@ -270,6 +275,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
           .replace(/^-+|-+$/g, '');
       const { records, id, accountCreated } = await createTenant({ ...newTenantForm, slug });
       setTenantsMap(records);
+      refreshClubOverview();
       setIsProvisionModalOpen(false);
       setSelectedTenantForStudio(
         Object.values(records).find((r) => r.tenant.id === id)?.tenant || null
@@ -586,9 +592,9 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                             }
                             className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-2 text-xs font-bold text-amber-400 focus:border-amber-500 focus:outline-none"
                           >
-                            <option value="starter">Placa Base (Sem Mensalidade)</option>
-                            <option value="pro">Mais Funções (R$ 14,90/mês)</option>
-                            <option value="enterprise">Redes & Franquias (R$ 14,90/mês)</option>
+                            <option value="starter">Konnexy Tag (R$ 99,90 único • Sem Mensalidade)</option>
+                            <option value="pro">Clube Konnexy (R$ 149,90 + R$ 29,90/mês)</option>
+                            <option value="enterprise">Combo Tag + Clube (R$ 199,90 + R$ 29,90/mês · 1º mês grátis)</option>
                           </select>
                         </div>
                       </div>
@@ -600,6 +606,10 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                           <strong className="text-white">
                             {formatCurrencyBRL(t.mrr_cents ?? planMeta.monthlyPriceCents)}
                           </strong>
+                          <span className="ml-1.5 text-[10px] text-emerald-400">
+                            · Ativ. {formatCurrencyBRL(planMeta.upfrontPriceCents)}
+                            {planMeta.firstMonthFree ? ' · 1º mês grátis' : ''}
+                          </span>
                         </div>
                         <div className="text-amber-400 font-semibold">
                           {t.taps_30d || 0} toques • ★ {t.google_clicks_30d ?? 0}
@@ -768,9 +778,9 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                               }
                               className={`rounded-xl border px-3 py-1.5 text-xs font-bold focus:outline-none bg-zinc-950 ${planMeta.badgeColor}`}
                             >
-                              <option value="starter">Placa Base (R$ 80 único • Sem Mensalidade)</option>
-                              <option value="pro">Mais Funções (R$ 14,90/mês)</option>
-                              <option value="enterprise">Redes & Franquias (R$ 14,90/mês)</option>
+                              <option value="starter">Konnexy Tag (R$ 99,90 único • Sem Mensalidade)</option>
+                              <option value="pro">Clube Konnexy (R$ 149,90 + R$ 29,90/mês)</option>
+                              <option value="enterprise">Combo Tag + Clube (R$ 199,90 + R$ 29,90/mês · 1º mês grátis)</option>
                             </select>
                           </td>
 
@@ -780,7 +790,13 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                               {formatCurrencyBRL(t.mrr_cents ?? planMeta.monthlyPriceCents)}
                               <span className="text-[10px] font-normal text-zinc-500">/mês</span>
                             </div>
-                            <div className="text-[11px] text-zinc-500">
+                            <div className="text-[11px] text-zinc-400">
+                              Ativ. {formatCurrencyBRL(planMeta.upfrontPriceCents)}
+                              {planMeta.firstMonthFree ? (
+                                <span className="ml-1 text-emerald-400 font-semibold">• 1º mês grátis</span>
+                              ) : null}
+                            </div>
+                            <div className="text-[10px] text-zinc-500">
                               Venc: {t.next_billing_date || 'não informado'}
                             </div>
                           </td>
@@ -1006,9 +1022,9 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                       }
                       className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-bold text-amber-400 focus:border-amber-500 focus:outline-none"
                     >
-                      <option value="starter">Placa Base — R$ 80,00 único (Sem Mensalidade)</option>
-                      <option value="pro">Mais Funções — R$ 14,90/mês</option>
-                      <option value="enterprise">Redes & Franquias — R$ 14,90/mês</option>
+                      <option value="starter">Konnexy Tag — R$ 99,90 único (Sem Mensalidade)</option>
+                      <option value="pro">Clube Konnexy — R$ 149,90 ativação + R$ 29,90/mês</option>
+                      <option value="enterprise">Combo Tag + Clube — R$ 199,90 + R$ 29,90/mês (1º mês grátis)</option>
                     </select>
                   </div>
                 </div>

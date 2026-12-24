@@ -11,7 +11,8 @@ import {
   Smartphone,
   Layers,
   Store,
-  ChevronRight
+  ChevronRight,
+  Gift
 } from 'lucide-react';
 import { WarpBackground } from '@/components/magicui/warp-background';
 import { NeonGradientCard } from '@/components/magicui/neon-gradient-card';
@@ -77,6 +78,12 @@ export default function HomePage() {
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <a
+              href="#planos"
+              className="hidden sm:inline-flex rounded-xl border border-zinc-800 px-3.5 py-2 text-xs sm:text-sm font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white transition"
+            >
+              Planos
+            </a>
             <Link
               href="/login"
               className="rounded-xl border border-zinc-700/80 bg-zinc-900/90 px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-zinc-200 hover:bg-zinc-800 hover:text-white transition"
@@ -287,6 +294,192 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* =====================================================================
+         * PLANOS & TABELA OFICIAL DE INVESTIMENTO
+         * ===================================================================== */}
+        <section id="planos" className="py-12 sm:py-16 border-t border-zinc-800/80">
+          <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-400">
+              Tabela Oficial Konnexy
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+              Planos transparentes para o seu balcão
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-zinc-400">
+              Comece com a placa única sem mensalidade ou potencialize o retorno dos clientes com o Clube Konnexy.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+            {/* PLANO 1: KONNEXY TAG */}
+            <div className="rounded-3xl border border-zinc-800 bg-zinc-900/80 p-6 sm:p-7 flex flex-col justify-between">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-400">
+                  <Nfc className="h-3.5 w-3.5" />
+                  Pagamento Único
+                </span>
+                <h3 className="mt-4 text-xl font-extrabold text-white">Konnexy Tag</h3>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Placa acrílica NFC + QR Code com cartão digital completo.
+                </p>
+
+                <div className="mt-5 pb-5 border-b border-zinc-800">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-3xl sm:text-4xl font-black text-white">R$ 99,90</span>
+                    <span className="text-xs font-semibold text-zinc-400">único</span>
+                  </div>
+                  <p className="mt-1 text-xs font-bold text-emerald-400">
+                    Sem mensalidade
+                  </p>
+                </div>
+
+                <ul className="mt-5 space-y-2.5 text-xs text-zinc-300">
+                  {[
+                    'Placa física NFC + QR Code resistente',
+                    'Avaliações no Google + WhatsApp Direto',
+                    'Pix Fácil EMVCo, Wi-Fi QR e Redes Sociais',
+                    'Cardápio em PDF, Vitrine e Link Imutável'
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-6">
+                <a
+                  href={contact || 'https://konnexy.com.br/'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-xs font-bold text-white hover:bg-zinc-800 transition"
+                >
+                  Solicitar Konnexy Tag
+                </a>
+              </div>
+            </div>
+
+            {/* PLANO 2: CLUBE KONNEXY */}
+            <div className="rounded-3xl border border-[#00C8FF]/40 bg-[#07111F] p-6 sm:p-7 flex flex-col justify-between shadow-[0_20px_50px_-20px_rgba(0,200,255,0.3)]">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#00C8FF]/35 bg-[#00C8FF]/10 px-3 py-1 text-[11px] font-bold text-[#00C8FF]">
+                  <Gift className="h-3.5 w-3.5" />
+                  Fidelidade + Roleta
+                </span>
+                <h3 className="mt-4 text-xl font-extrabold text-white">Clube Konnexy</h3>
+                <p className="mt-1 text-xs text-slate-300">
+                  Cartão de carimbos digital e roleta de prêmios no balcão.
+                </p>
+
+                <div className="mt-5 pb-5 border-b border-white/10">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-3xl sm:text-4xl font-black text-white">R$ 149,90</span>
+                    <span className="text-xs font-semibold text-slate-300">ativação</span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-[#00C8FF]">
+                    + R$ 29,90/mês
+                  </p>
+                </div>
+
+                <ul className="mt-5 space-y-2.5 text-xs text-slate-200">
+                  {[
+                    'Cartão de carimbos visual personalizado',
+                    'Roleta de prêmios com sorteio no servidor',
+                    'PIN do Caixa automático contra fraudes',
+                    'Painel da loja (/clube/sua-loja/painel) + CSV'
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check className="h-4 w-4 shrink-0 text-[#00C2A8] mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-6 space-y-2">
+                <a
+                  href={contact || 'https://konnexy.com.br/'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00C2A8] to-[#00C8FF] px-4 py-3 text-xs font-black text-[#07111F] hover:brightness-110 transition"
+                >
+                  Ativar Clube Konnexy
+                </a>
+                <Link
+                  href="/clube/estetica-lumina"
+                  className="flex w-full items-center justify-center rounded-xl border border-white/15 px-4 py-2 text-[11px] font-semibold text-slate-300 hover:text-white transition"
+                >
+                  Testar demonstração do Clube
+                </Link>
+              </div>
+            </div>
+
+            {/* PLANO 3: COMBO TAG + CLUBE */}
+            <NeonGradientCard
+              borderRadius={24}
+              borderSize={1.5}
+              neonColors={{ firstColor: '#F59E0B', secondColor: '#00C8FF' }}
+              innerClassName="h-full p-6 sm:p-7 bg-zinc-950 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-300">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Combo Completo
+                  </span>
+                  <span className="rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-0.5 text-[10px] font-black uppercase text-emerald-300">
+                    1º Mês Grátis
+                  </span>
+                </div>
+
+                <h3 className="mt-4 text-xl font-extrabold text-white">
+                  Combo Tag + Clube
+                </h3>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Solução completa: Placa Konnexy Tag + Clube Konnexy integrado.
+                </p>
+
+                <div className="mt-5 pb-5 border-b border-zinc-800">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-3xl sm:text-4xl font-black text-white">R$ 199,90</span>
+                    <span className="text-xs font-semibold text-zinc-400">ativação</span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-amber-400">
+                    + R$ 29,90/mês <span className="text-emerald-400">(1º mês grátis)</span>
+                  </p>
+                </div>
+
+                <ul className="mt-5 space-y-2.5 text-xs text-zinc-200">
+                  {[
+                    'Tudo da Konnexy Tag (Placa NFC/QR + 9 módulos)',
+                    'Tudo do Clube Konnexy (Carimbos + Roleta)',
+                    'Integração direta no cartão digital da loja',
+                    'Primeiro mês da assinatura totalmente grátis'
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-6">
+                <a
+                  href={contact || 'https://konnexy.com.br/'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-xs font-black text-zinc-950 shadow-lg hover:bg-amber-300 transition"
+                >
+                  Quero o Combo Completo
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+            </NeonGradientCard>
           </div>
         </section>
 
