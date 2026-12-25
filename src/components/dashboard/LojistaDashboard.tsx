@@ -39,12 +39,14 @@ import {
   Plus,
   Trash2,
   ImagePlus,
-  Gift
+  Gift,
+  Sparkles
 } from 'lucide-react';
 import { BACKGROUND_PALETTES } from '@/lib/background-palettes';
 import { GoogleBusinessFinder } from '@/components/dashboard/GoogleBusinessFinder';
 import { ModuleExtraFields } from '@/components/dashboard/ModuleExtraFields';
 import { ClubeDashboardPanel } from '@/components/dashboard/ClubeDashboardPanel';
+import { ConvitesDashboardPanel } from '@/components/dashboard/ConvitesDashboardPanel';
 import type { ModuleType, Tenant, TenantModule, BackgroundTheme } from '@/types/phygital';
 
 const MODULE_META: Record<
@@ -104,9 +106,14 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
   const requestedSlug = searchParams.get('tenant') || Object.keys(initialRecords)[0];
 
   const [isDark, setIsDark] = useState(true);
-  const [activeTab, setActiveTab] = useState<'tag' | 'clube'>(
-    searchParams.get('tab') === 'clube' ? 'clube' : 'tag'
+  const [activeTab, setActiveTab] = useState<'tag' | 'clube' | 'convites'>(
+    searchParams.get('tab') === 'clube'
+      ? 'clube'
+      : searchParams.get('tab') === 'convites'
+        ? 'convites'
+        : 'tag'
   );
+  const [inviteModuleEnabled, setInviteModuleEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [allTenantsMap, setAllTenantsMap] = useState<Record<string, TenantFullRecord>>(
     initialRecords
@@ -128,6 +135,26 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
     setTenantProfile(record.tenant);
     setModules(record.modules);
   }, [requestedSlug, activeSlug, allTenantsMap]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/manage/convites/${tenantProfile.id}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { module_enabled?: boolean } | null) => {
+        if (!active) return;
+        const enabled = Boolean(json?.module_enabled);
+        setInviteModuleEnabled(enabled);
+        if (!enabled) {
+          setActiveTab((prev) => (prev === 'convites' ? 'tag' : prev));
+        }
+      })
+      .catch(() => {
+        if (active) setInviteModuleEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantProfile.id]);
 
   const handleSelectTenantProfile = (slug: string) => {
     const db = allTenantsMap;
@@ -375,6 +402,21 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
               <Gift className="h-4 w-4" />
               Clube Konnexy (Fidelidade + Roleta)
             </button>
+
+            {inviteModuleEnabled && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('convites')}
+                className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold transition ${
+                  activeTab === 'convites'
+                    ? 'bg-amber-500 text-zinc-950 shadow-[0_8px_24px_-6px_rgba(245,158,11,0.45)]'
+                    : 'border border-amber-500/35 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
+                }`}
+              >
+                <Sparkles className="h-4 w-4" />
+                Convites
+              </button>
+            )}
           </div>
 
           {activeTab === 'clube' ? (
@@ -382,6 +424,13 @@ function DashboardContent({ initialRecords }: { initialRecords: TenantMap }) {
               tenantId={tenantProfile.id}
               tenantSlug={tenantProfile.slug}
               tenantName={tenantProfile.name}
+            />
+          ) : activeTab === 'convites' && inviteModuleEnabled ? (
+            <ConvitesDashboardPanel
+              tenantId={tenantProfile.id}
+              tenantSlug={tenantProfile.slug}
+              tenantName={tenantProfile.name}
+              logoUrl={tenantProfile.logo_url}
             />
           ) : (
             <>

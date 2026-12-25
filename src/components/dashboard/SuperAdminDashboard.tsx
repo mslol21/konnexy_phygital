@@ -33,11 +33,14 @@ import {
   Settings2,
   Gift,
   Copy,
-  KeyRound
+  KeyRound,
+  Sparkles
 } from 'lucide-react';
 import { GoogleBusinessFinder } from '@/components/dashboard/GoogleBusinessFinder';
+import { INVITE_THEMES } from '@/lib/convites/themes';
 import type { Tenant, TenantStatus, PlanTier } from '@/types/phygital';
 import type { ClubAdminSummaryDTO } from '@/types/clube';
+import type { SuperAdminInviteOverviewDTO } from '@/types/convites';
 
 const STATUS_BADGES: Record<
   TenantStatus,
@@ -75,6 +78,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
   const [selectedTenantForStudio, setSelectedTenantForStudio] = useState<Tenant | null>(null);
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
   const [clubMap, setClubMap] = useState<Record<string, ClubAdminSummaryDTO>>({});
+  const [inviteMap, setInviteMap] = useState<Record<string, SuperAdminInviteOverviewDTO>>({});
   const [clubPasswordModalTenant, setClubPasswordModalTenant] = useState<Tenant | null>(null);
   const [clubPanelPasswordInput, setClubPanelPasswordInput] = useState('');
   const [savedClubPanelPassword, setSavedClubPanelPassword] = useState<string | null>(null);
@@ -110,6 +114,41 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
         setClubMap(Object.fromEntries(json.stores.map((s) => [s.tenant_id, s])));
       })
       .catch(() => {});
+
+    fetch('/api/manage/convites/admin', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { stores?: SuperAdminInviteOverviewDTO[] } | null) => {
+        if (!json?.stores) return;
+        setInviteMap(Object.fromEntries(json.stores.map((s) => [s.tenant_id, s])));
+      })
+      .catch(() => {});
+  };
+
+  const handleToggleInvite = async (tenantId: string, nextEnabled: boolean) => {
+    try {
+      const res = await fetch('/api/manage/convites/admin', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant_id: tenantId, module_enabled: nextEnabled })
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || 'Erro ao alterar módulo Convites.');
+        return;
+      }
+      if (json.stores) {
+        setInviteMap(
+          Object.fromEntries(
+            (json.stores as SuperAdminInviteOverviewDTO[]).map((s) => [s.tenant_id, s])
+          )
+        );
+      }
+      toast.success(
+        nextEnabled ? 'Módulo Convites ativado na loja.' : 'Módulo Convites desativado.'
+      );
+    } catch {
+      toast.error('Erro de conexão ao atualizar módulo Convites.');
+    }
   };
 
   useEffect(() => {
@@ -656,6 +695,33 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                         </div>
                       </div>
 
+                      {/* Convites Konnexy (Liga/Desliga rápido) */}
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 font-bold text-amber-400">
+                            <Sparkles className="h-3.5 w-3.5" /> Convites Konnexy
+                          </span>
+                          <p className="text-[11px] text-zinc-400 truncate">
+                            {inviteMap[t.id]?.module_enabled
+                              ? `${INVITE_THEMES[inviteMap[t.id]!.theme].label} · ${inviteMap[t.id]!.is_published ? 'Publicado' : 'Pausado'}`
+                              : 'Desligado'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleToggleInvite(t.id, !(inviteMap[t.id]?.module_enabled))
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                            inviteMap[t.id]?.module_enabled
+                              ? 'bg-amber-500 text-zinc-950'
+                              : 'border border-zinc-700 bg-zinc-900 text-zinc-300'
+                          }`}
+                        >
+                          {inviteMap[t.id]?.module_enabled ? 'Ativo' : 'Ativar'}
+                        </button>
+                      </div>
+
                       {/* Botões de Ação Mobile */}
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         <Link
@@ -702,6 +768,7 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                       <th className="pb-3">Mensalidade (MRR)</th>
                       <th className="pb-3">Tráfego 30d</th>
                       <th className="pb-3">Clube Konnexy</th>
+                      <th className="pb-3">Convites</th>
                       <th className="pb-3 text-right pr-2">Ações Super Admin</th>
                     </tr>
                   </thead>
@@ -848,6 +915,28 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
                             </div>
                           </td>
 
+                          {/* Convites Konnexy */}
+                          <td className="py-4 pr-4">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleToggleInvite(t.id, !(inviteMap[t.id]?.module_enabled))
+                              }
+                              className={`rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
+                                inviteMap[t.id]?.module_enabled
+                                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                                  : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
+                              }`}
+                            >
+                              {inviteMap[t.id]?.module_enabled ? 'Convites Ativo' : 'Ativar Convites'}
+                            </button>
+                            <div className="mt-1 text-[11px] text-zinc-400">
+                              {inviteMap[t.id]?.module_enabled
+                                ? `${INVITE_THEMES[inviteMap[t.id]!.theme].label} (${inviteMap[t.id]!.opens_30d} abert.)`
+                                : 'Desligado'}
+                            </div>
+                          </td>
+
                           {/* Ações Rápidas: GERENCIAR PERFIL + GERAR PLACA + TESTAR LINK */}
                           <td className="py-4 pr-2 text-right">
                             <div className="inline-flex items-center gap-2">
@@ -889,6 +978,49 @@ export default function SuperAdminDashboard({ initialRecords }: { initialRecords
             </>
           )}
         </section>
+
+        {/* 2B. LISTA DE LOJAS COM CONVITES ATIVOS */}
+        {Object.values(inviteMap).some((inv) => inv.module_enabled) && (
+          <section className="rounded-3xl border border-amber-500/25 bg-zinc-900/70 p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                <h2 className="text-sm font-bold text-white">
+                  Lojas com Convites Konnexy Ativos
+                </h2>
+              </div>
+              <span className="text-xs text-zinc-400">
+                {Object.values(inviteMap).filter((inv) => inv.module_enabled).length} loja(s)
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.values(inviteMap)
+                .filter((inv) => inv.module_enabled)
+                .map((inv) => (
+                  <div
+                    key={inv.tenant_id}
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">{inv.store_name}</p>
+                      <p className="text-[11px] text-amber-400 truncate">
+                        Tema: {INVITE_THEMES[inv.theme].label} ·{' '}
+                        {inv.is_published ? 'Publicado' : 'Pausado'}
+                      </p>
+                    </div>
+                    <a
+                      href={`/convite/${inv.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:text-white"
+                    >
+                      Abrir
+                    </a>
+                  </div>
+                ))}
+            </div>
+          </section>
+        )}
 
         {/* 3. ESTÚDIO DE PLACA ACRÍLICA DO CLIENTE SELECIONADO */}
         {selectedTenantForStudio && (

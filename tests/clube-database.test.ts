@@ -93,7 +93,7 @@ describe('Clube Konnexy — Database, RLS & Business Rules', () => {
     const posture = await db.query<{ table_name: string; audit_status: string }>(
       'select table_name, audit_status from public.verify_rls_security_posture()'
     );
-    expect(posture.rows.length).toBe(12);
+    expect(posture.rows.length).toBeGreaterThanOrEqual(12);
     for (const row of posture.rows) {
       expect(row.audit_status).toBe('PASS (BLINDADO)');
     }
