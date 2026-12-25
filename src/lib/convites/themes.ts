@@ -13,6 +13,7 @@ export interface InviteThemeDefinition {
   accentColor: string;
   secondaryAccent: string;
   windowLitColor: string;
+  sceneImage: string;
   ogBgStart: string;
   ogBgEnd: string;
   buildTouch2Speech: (storeName: string, senderName: string) => string;
@@ -39,6 +40,7 @@ export const INVITE_THEMES: Record<InviteThemeId, InviteThemeDefinition> = {
     accentColor: '#FBBF24',
     secondaryAccent: '#F97316',
     windowLitColor: '#FDE68A',
+    sceneImage: '/convites/scene-inauguracao.jpg',
     ogBgStart: '#0B132B',
     ogBgEnd: '#1E293B',
     buildTouch2Speech: (storeName, senderName) =>
@@ -60,6 +62,7 @@ export const INVITE_THEMES: Record<InviteThemeId, InviteThemeDefinition> = {
     accentColor: '#F472B6',
     secondaryAccent: '#FBBF24',
     windowLitColor: '#FBCFE8',
+    sceneImage: '/convites/scene-aniversario.jpg',
     ogBgStart: '#1A0B2E',
     ogBgEnd: '#3B1D60',
     buildTouch2Speech: (storeName, senderName) =>
@@ -81,6 +84,7 @@ export const INVITE_THEMES: Record<InviteThemeId, InviteThemeDefinition> = {
     accentColor: '#FBBF24',
     secondaryAccent: '#10B981',
     windowLitColor: '#FEF08A',
+    sceneImage: '/convites/scene-natal.jpg',
     ogBgStart: '#062019',
     ogBgEnd: '#143D33',
     buildTouch2Speech: (storeName, senderName) =>
@@ -102,6 +106,7 @@ export const INVITE_THEMES: Record<InviteThemeId, InviteThemeDefinition> = {
     accentColor: '#00C8FF',
     secondaryAccent: '#00C2A8',
     windowLitColor: '#A5F3FC',
+    sceneImage: '/convites/scene-clube.jpg',
     ogBgStart: '#07111F',
     ogBgEnd: '#0B1F3A',
     buildTouch2Speech: (storeName, senderName) =>

@@ -2,10 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Volume2,
-  VolumeX,
-  Star,
-  Gift,
   Calendar,
   Send,
   Share2,
@@ -17,7 +13,10 @@ import {
 import { toast } from 'sonner';
 import { INVITE_THEMES } from '@/lib/convites/themes';
 import { InviteStoreScene } from '@/components/convites/InviteStoreScene';
-import { useInviteNarration } from '@/components/convites/useInviteNarration';
+import {
+  RealisticGoldenStar,
+  RealisticLuxuryGift
+} from '@/components/convites/InviteInteractiveProps';
 import type { PublicInviteDTO } from '@/types/convites';
 
 interface InviteExperienceClientProps {
@@ -32,15 +31,30 @@ export function InviteExperienceClient({
   previewMode = false
 }: InviteExperienceClientProps) {
   const [stage, setStage] = useState<1 | 2 | 3>(1);
+  const [lightsLit, setLightsLit] = useState(false);
   const [starFlying, setStarFlying] = useState(false);
+  const [giftOpening, setGiftOpening] = useState(false);
+  const [starFlightTrigger, setStarFlightTrigger] = useState(0);
+  const [giftBurstTrigger, setGiftBurstTrigger] = useState(0);
+
   const [customSender, setCustomSender] = useState('');
   const [generatedSender, setGeneratedSender] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const openTracked = useRef(false);
-  const narration = useInviteNarration();
+  const timersRef = useRef<number[]>([]);
   const theme = INVITE_THEMES[invite.theme];
-  const displaySender = generatedSender || initialSender || invite.sender_name || invite.store_name;
+  const displaySender =
+    generatedSender || initialSender || invite.sender_name || invite.store_name;
+
+  const clearChoreographyTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearChoreographyTimers();
+  }, []);
 
   // Registra abertura do convite uma vez (sem inflar contagem ao recarregar)
   useEffect(() => {
@@ -69,33 +83,68 @@ export function InviteExperienceClient({
 
   const handleTouchStar = () => {
     if (stage !== 1 || starFlying) return;
-    setStarFlying(true);
 
-    const speech = theme.buildTouch2Speech(invite.store_name, displaySender);
-    narration.speak(speech);
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    window.setTimeout(() => {
+    if (reducedMotion) {
+      setLightsLit(true);
       setStage(2);
       setStarFlying(false);
-    }, 520);
+      return;
+    }
+
+    clearChoreographyTimers();
+    setStarFlying(true);
+    setStarFlightTrigger((n) => n + 1);
+
+    // Impacto do cometa acende a fachada e derrama luz na calçada
+    const tIgnite = window.setTimeout(() => {
+      setLightsLit(true);
+    }, 720);
+
+    // Revela o presente 3D na calçada iluminada
+    const tStage2 = window.setTimeout(() => {
+      setStage(2);
+      setStarFlying(false);
+    }, 1120);
+
+    timersRef.current.push(tIgnite, tStage2);
   };
 
   const handleTouchGift = () => {
-    if (stage !== 2) return;
-    setStage(3);
-    const speech = theme.buildTouch3Speech(
-      invite.store_name,
-      invite.title,
-      invite.message,
-      invite.event_date
-    );
-    narration.speak(speech);
+    if (stage !== 2 || giftOpening) return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion) {
+      setStage(3);
+      setGiftOpening(false);
+      return;
+    }
+
+    clearChoreographyTimers();
+    setGiftOpening(true);
+    setGiftBurstTrigger((n) => n + 1);
+
+    // A tampa salta e explode confetes/fogos antes de revelar o cartão
+    const tStage3 = window.setTimeout(() => {
+      setStage(3);
+      setGiftOpening(false);
+    }, 560);
+
+    timersRef.current.push(tStage3);
   };
 
   const handleReplay = () => {
-    narration.stop();
+    clearChoreographyTimers();
     setStage(1);
+    setLightsLit(false);
     setStarFlying(false);
+    setGiftOpening(false);
   };
 
   const buildPersonalizedUrl = (sender: string): string => {
@@ -145,126 +194,93 @@ export function InviteExperienceClient({
     }
   };
 
-  const containerClass = previewMode
-    ? 'relative h-full w-full overflow-hidden rounded-[28px] bg-[#060B18] text-white select-none'
-    : 'relative h-[100dvh] w-full overflow-hidden bg-[#060B18] text-white select-none';
-
-  return (
-    <div className={containerClass}>
+  const stageContent = (
+    <div
+      className={
+        previewMode
+          ? 'relative h-full w-full overflow-hidden rounded-[28px] bg-[#050811] text-white select-none'
+          : 'relative h-[100dvh] w-full overflow-hidden bg-[#050811] text-white select-none sm:h-[min(94dvh,860px)] sm:w-[min(92vw,430px)] sm:rounded-[34px] sm:border sm:border-white/15 sm:shadow-[0_32px_110px_rgba(0,0,0,0.88)]'
+      }
+    >
       <InviteStoreScene
         theme={invite.theme}
         storeName={invite.store_name}
         stage={stage}
+        lightsLit={lightsLit}
+        starFlying={starFlying}
+        starFlightTrigger={starFlightTrigger}
+        giftBurstTrigger={giftBurstTrigger}
       />
 
-      {/* TOPO: REMETENTE EM DESTAQUE + BOTÃO DE SOM */}
+      {/* TOPO: REMETENTE EM DESTAQUE + SELO DO TEMA */}
       <header className="relative z-20 flex items-center justify-between gap-2 px-4 pt-4">
-        <div className="min-w-0 rounded-full border border-white/15 bg-black/45 px-3.5 py-1.5 backdrop-blur-md">
+        <div className="min-w-0 rounded-full border border-white/15 bg-black/50 px-3.5 py-1.5 backdrop-blur-md">
           <p className="truncate text-[11px] font-semibold text-slate-200">
             De: <strong className="text-white">{displaySender}</strong>
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={narration.toggleMute}
-          aria-label={narration.muted ? 'Ligar som da narração' : 'Desligar som da narração'}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition hover:bg-black/70 active:scale-95"
+        <span
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest backdrop-blur-md"
+          style={{
+            borderColor: `${theme.accentColor}55`,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            color: theme.accentColor
+          }}
         >
-          {narration.muted ? <VolumeX className="h-4 w-4 text-slate-300" /> : <Volume2 className="h-4 w-4 text-amber-300" />}
-        </button>
+          <Sparkles className="h-3 w-3" />
+          {theme.badge}
+        </span>
       </header>
 
-      {/* TOQUE 1: ESTRELA PULSANTE */}
+      {/* TOQUE 1: ESTRELA 3D ESCULPIDA NO CÉU NOTURNO */}
       {stage === 1 && (
-        <div className="relative z-20 flex h-[calc(100%-6rem)] flex-col items-center justify-between px-5 py-6 text-center">
-          <div className="mt-2 space-y-1.5">
-            <span
-              className="inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-widest backdrop-blur-md"
-              style={{
-                borderColor: `${theme.accentColor}66`,
-                backgroundColor: 'rgba(0,0,0,0.45)',
-                color: theme.accentColor
-              }}
-            >
-              <Sparkles className="h-3 w-3" />
-              {theme.badge}
-            </span>
-            <h1 className="text-xl font-black tracking-tight text-white drop-shadow">
+        <div className="relative z-20 flex h-[calc(100%-4.5rem)] flex-col items-center justify-between px-5 py-4 text-center">
+          <div className="mt-1 space-y-1">
+            <h1 className="text-xl font-black tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
               {invite.store_name}
             </h1>
+            <p className="text-[11px] font-medium text-slate-200/90 drop-shadow">
+              {starFlying ? 'Acendendo a loja para você...' : 'Um convite especial espera por você'}
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleTouchStar}
-            className={`group relative flex flex-col items-center gap-3 focus:outline-none transition-all duration-500 ${
-              starFlying ? '-translate-y-24 scale-50 opacity-0' : 'scale-100 opacity-100'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className="absolute -inset-6 rounded-full blur-2xl opacity-60 animate-pulse"
-              style={{ backgroundColor: theme.accentColor }}
+          <div className="flex items-center justify-center pb-8">
+            <RealisticGoldenStar
+              theme={invite.theme}
+              flying={starFlying}
+              onTouch={handleTouchStar}
             />
-            <span
-              className="relative flex h-20 w-20 items-center justify-center rounded-full border-2 shadow-2xl transition-transform group-hover:scale-110 group-active:scale-95"
-              style={{
-                borderColor: theme.accentColor,
-                background: `radial-gradient(circle, ${theme.accentColor} 0%, ${theme.secondaryAccent} 100%)`,
-                boxShadow: `0 0 36px ${theme.glowColor}`
-              }}
-            >
-              <Star className="h-10 w-10 fill-white text-white" />
-            </span>
-            <span className="relative rounded-full border border-white/25 bg-black/60 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-white backdrop-blur-md">
-              Toque na estrela
-            </span>
-          </button>
+          </div>
 
-          <div className="h-10" />
+          <div className="h-8" />
         </div>
       )}
 
-      {/* TOQUE 2: PRESENTE PULSANTE SOBRE A FACHADA ACESA */}
+      {/* TOQUE 2: PRESENTE 3D NA CALÇADA ILUMINADA */}
       {stage === 2 && (
-        <div className="relative z-20 flex h-[calc(100%-6rem)] flex-col items-center justify-between px-5 py-6 text-center">
-          <div />
+        <div className="relative z-20 flex h-[calc(100%-4.5rem)] flex-col items-center justify-between px-5 pb-8 pt-4 text-center">
+          <div className="mt-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-3.5 py-1 text-[11px] font-bold text-slate-100 backdrop-blur-md">
+              As luzes se acenderam para você
+            </span>
+          </div>
 
-          <button
-            type="button"
-            onClick={handleTouchGift}
-            className="group relative flex flex-col items-center gap-3 focus:outline-none"
-          >
-            <span
-              aria-hidden="true"
-              className="absolute -inset-6 rounded-full blur-2xl opacity-65 animate-pulse"
-              style={{ backgroundColor: theme.glowColor }}
+          <div className="mt-auto pb-4">
+            <RealisticLuxuryGift
+              theme={invite.theme}
+              opening={giftOpening}
+              onTouch={handleTouchGift}
             />
-            <span
-              className="relative flex h-24 w-24 items-center justify-center rounded-3xl border-2 shadow-2xl animate-bounce transition-transform group-hover:scale-105 group-active:scale-95"
-              style={{
-                borderColor: theme.accentColor,
-                background: `linear-gradient(135deg, ${theme.accentColor} 0%, ${theme.secondaryAccent} 100%)`,
-                boxShadow: `0 0 40px ${theme.glowColor}`
-              }}
-            >
-              <Gift className="h-12 w-12 text-[#090D16]" />
-            </span>
-            <span className="relative rounded-full border border-white/30 bg-black/70 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-white backdrop-blur-md">
-              Toque no presente
-            </span>
-          </button>
-
-          <div className="h-14" />
+          </div>
         </div>
       )}
 
       {/* TOQUE 3: CARTÃO TRANSLÚCIDO REVELADO + PAINEL "ENVIE COM SEU NOME" */}
       {stage === 3 && (
-        <div className="relative z-20 flex h-[calc(100%-4.25rem)] flex-col justify-between px-4 pb-3 pt-2">
+        <div className="relative z-20 flex h-[calc(100%-4.25rem)] flex-col justify-between px-4 pb-3 pt-2 animate-[fadeIn_450ms_ease-out]">
           {/* Cartão central */}
-          <div className="mx-auto w-full max-w-[390px] rounded-3xl border border-white/25 bg-black/65 p-4 text-center shadow-2xl backdrop-blur-xl">
+          <div className="mx-auto w-full max-w-[390px] rounded-3xl border border-white/25 bg-black/60 p-4 text-center shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
             {invite.photo_url ? (
               <div className="mb-2.5 h-24 w-full overflow-hidden rounded-2xl border border-white/15">
                 <img
@@ -274,7 +290,7 @@ export function InviteExperienceClient({
                 />
               </div>
             ) : invite.logo_url ? (
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-white/95 p-1">
+              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-white/95 p-1 shadow">
                 <img
                   src={invite.logo_url}
                   alt={invite.store_name}
@@ -374,7 +390,11 @@ export function InviteExperienceClient({
                     aria-label="Copiar link personalizado"
                     className="inline-flex items-center justify-center rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition"
                   >
-                    {copiedLink ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                    {copiedLink ? (
+                      <Check className="h-4 w-4 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -386,36 +406,29 @@ export function InviteExperienceClient({
           </div>
         </div>
       )}
+    </div>
+  );
 
-      {/* LEGENDA PALAVRA A PALAVRA ESTILO REEL (VISÍVEL COM SOM LIGADO OU DESLIGADO) */}
-      {narration.words.length > 0 && stage === 2 && (
-        <div className="pointer-events-none absolute inset-x-4 bottom-5 z-30 flex justify-center">
-          <div className="max-w-[360px] rounded-2xl border border-white/15 bg-black/75 px-3.5 py-2 text-center backdrop-blur-md">
-            <p className="text-xs font-bold leading-snug">
-              {narration.words.map((word, idx) => {
-                const isCurrent = idx === narration.activeWordIndex;
-                const isPast = idx < narration.activeWordIndex;
-                return (
-                  <span
-                    key={`${word}-${idx}`}
-                    className="inline-block mr-1 transition-colors duration-150"
-                    style={{
-                      color: isCurrent
-                        ? theme.accentColor
-                        : isPast
-                          ? '#FFFFFF'
-                          : 'rgba(255,255,255,0.45)',
-                      transform: isCurrent ? 'scale(1.06)' : 'scale(1)'
-                    }}
-                  >
-                    {word}
-                  </span>
-                );
-              })}
-            </p>
-          </div>
-        </div>
-      )}
+  if (previewMode) {
+    return stageContent;
+  }
+
+  return (
+    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#040711] text-white">
+      {/* Fundo ambiental desfocado para telas widescreen (desktop/tablet) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden overflow-hidden sm:block"
+      >
+        <img
+          src={theme.sceneImage}
+          alt=""
+          className="h-full w-full scale-110 object-cover blur-3xl brightness-50 saturate-125 opacity-55"
+        />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_25%,rgba(4,7,17,0.88)_90%)]" />
+      </div>
+
+      {stageContent}
     </div>
   );
 }
