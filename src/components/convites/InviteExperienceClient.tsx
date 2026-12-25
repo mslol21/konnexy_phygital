@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import { INVITE_THEMES } from '@/lib/convites/themes';
 import { InviteStoreScene } from '@/components/convites/InviteStoreScene';
+import { InviteCanvasFX } from '@/components/convites/InviteCanvasFX';
 import {
   RealisticGoldenStar,
   RealisticLuxuryGift
@@ -33,14 +34,16 @@ export function InviteExperienceClient({
   const [stage, setStage] = useState<1 | 2 | 3>(1);
   const [lightsLit, setLightsLit] = useState(false);
   const [starFlying, setStarFlying] = useState(false);
-  const [giftOpening, setGiftOpening] = useState(false);
-  const [starFlightTrigger, setStarFlightTrigger] = useState(0);
-  const [giftBurstTrigger, setGiftBurstTrigger] = useState(0);
+  const [giftPhase, setGiftPhase] = useState<'idle' | 'shaking' | 'burst'>('idle');
+
+  const [starFlight, setStarFlight] = useState({ count: 0, nx: 0.5, ny: 0.45 });
+  const [giftBurst, setGiftBurst] = useState({ count: 0, nx: 0.5, ny: 0.72 });
 
   const [customSender, setCustomSender] = useState('');
   const [generatedSender, setGeneratedSender] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const openTracked = useRef(false);
   const timersRef = useRef<number[]>([]);
   const theme = INVITE_THEMES[invite.theme];
@@ -81,62 +84,60 @@ export function InviteExperienceClient({
     }).catch(() => {});
   }, [invite.slug, previewMode]);
 
-  const handleTouchStar = () => {
+  const getNormalizedCenter = (el: HTMLElement | null, fallbackX: number, fallbackY: number) => {
+    const container = stageRef.current;
+    if (!container || !el) return { nx: fallbackX, ny: fallbackY };
+    const cRect = container.getBoundingClientRect();
+    const bRect = el.getBoundingClientRect();
+    if (!cRect.width || !cRect.height) return { nx: fallbackX, ny: fallbackY };
+    return {
+      nx: Math.min(0.9, Math.max(0.1, (bRect.left + bRect.width / 2 - cRect.left) / cRect.width)),
+      ny: Math.min(0.9, Math.max(0.1, (bRect.top + bRect.height * 0.42 - cRect.top) / cRect.height))
+    };
+  };
+
+  const handleTouchStar = (buttonEl: HTMLButtonElement) => {
     if (stage !== 1 || starFlying) return;
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (reducedMotion) {
-      setLightsLit(true);
-      setStage(2);
-      setStarFlying(false);
-      return;
-    }
-
+    const { nx, ny } = getNormalizedCenter(buttonEl, 0.5, 0.45);
     clearChoreographyTimers();
     setStarFlying(true);
-    setStarFlightTrigger((n) => n + 1);
+    setStarFlight((prev) => ({ count: prev.count + 1, nx, ny }));
 
     // Impacto do cometa acende a fachada e derrama luz na calçada
     const tIgnite = window.setTimeout(() => {
       setLightsLit(true);
-    }, 720);
+    }, 800);
 
     // Revela o presente 3D na calçada iluminada
     const tStage2 = window.setTimeout(() => {
       setStage(2);
       setStarFlying(false);
-    }, 1120);
+    }, 1250);
 
     timersRef.current.push(tIgnite, tStage2);
   };
 
-  const handleTouchGift = () => {
-    if (stage !== 2 || giftOpening) return;
+  const handleTouchGift = (buttonEl: HTMLButtonElement) => {
+    if (stage !== 2 || giftPhase !== 'idle') return;
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (reducedMotion) {
-      setStage(3);
-      setGiftOpening(false);
-      return;
-    }
-
+    const { nx, ny } = getNormalizedCenter(buttonEl, 0.5, 0.72);
     clearChoreographyTimers();
-    setGiftOpening(true);
-    setGiftBurstTrigger((n) => n + 1);
+    setGiftPhase('shaking');
+    setGiftBurst((prev) => ({ count: prev.count + 1, nx, ny }));
 
-    // A tampa salta e explode confetes/fogos antes de revelar o cartão
+    // 300ms: tampa salta e explode 130 confetes 3D + fogos aéreos
+    const tBurst = window.setTimeout(() => {
+      setGiftPhase('burst');
+    }, 300);
+
+    // 980ms: revela o cartão translúcido sobre os fogos
     const tStage3 = window.setTimeout(() => {
       setStage(3);
-      setGiftOpening(false);
-    }, 560);
+      setGiftPhase('idle');
+    }, 980);
 
-    timersRef.current.push(tStage3);
+    timersRef.current.push(tBurst, tStage3);
   };
 
   const handleReplay = () => {
@@ -144,7 +145,7 @@ export function InviteExperienceClient({
     setStage(1);
     setLightsLit(false);
     setStarFlying(false);
-    setGiftOpening(false);
+    setGiftPhase('idle');
   };
 
   const buildPersonalizedUrl = (sender: string): string => {
@@ -196,20 +197,30 @@ export function InviteExperienceClient({
 
   const stageContent = (
     <div
+      ref={stageRef}
       className={
         previewMode
           ? 'relative h-full w-full overflow-hidden rounded-[28px] bg-[#050811] text-white select-none'
           : 'relative h-[100dvh] w-full overflow-hidden bg-[#050811] text-white select-none sm:h-[min(94dvh,860px)] sm:w-[min(92vw,430px)] sm:rounded-[34px] sm:border sm:border-white/15 sm:shadow-[0_32px_110px_rgba(0,0,0,0.88)]'
       }
     >
+      <style>{`
+        @keyframes konnexyCardReveal {
+          0% { opacity: 0; transform: translateY(56px) scale(0.84); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes konnexyDrawerReveal {
+          0% { opacity: 0; transform: translateY(28px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
+
       <InviteStoreScene
         theme={invite.theme}
         storeName={invite.store_name}
         stage={stage}
         lightsLit={lightsLit}
         starFlying={starFlying}
-        starFlightTrigger={starFlightTrigger}
-        giftBurstTrigger={giftBurstTrigger}
       />
 
       {/* TOPO: REMETENTE EM DESTAQUE + SELO DO TEMA */}
@@ -269,7 +280,7 @@ export function InviteExperienceClient({
           <div className="mt-auto pb-4">
             <RealisticLuxuryGift
               theme={invite.theme}
-              opening={giftOpening}
+              phase={giftPhase}
               onTouch={handleTouchGift}
             />
           </div>
@@ -278,9 +289,9 @@ export function InviteExperienceClient({
 
       {/* TOQUE 3: CARTÃO TRANSLÚCIDO REVELADO + PAINEL "ENVIE COM SEU NOME" */}
       {stage === 3 && (
-        <div className="relative z-20 flex h-[calc(100%-4.25rem)] flex-col justify-between px-4 pb-3 pt-2 animate-[fadeIn_450ms_ease-out]">
-          {/* Cartão central */}
-          <div className="mx-auto w-full max-w-[390px] rounded-3xl border border-white/25 bg-black/60 p-4 text-center shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
+        <div className="relative z-20 flex h-[calc(100%-4.25rem)] flex-col justify-between px-4 pb-3 pt-2">
+          {/* Cartão central emergindo do presente */}
+          <div className="mx-auto w-full max-w-[390px] rounded-3xl border border-white/25 bg-black/60 p-4 text-center shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-2xl animate-[konnexyCardReveal_520ms_cubic-bezier(0.22,1,0.36,1)]">
             {invite.photo_url ? (
               <div className="mb-2.5 h-24 w-full overflow-hidden rounded-2xl border border-white/15">
                 <img
@@ -333,7 +344,7 @@ export function InviteExperienceClient({
           </div>
 
           {/* Painel inferior: Envie com seu nome */}
-          <div className="mx-auto w-full max-w-[390px] rounded-2xl border border-white/20 bg-[#0B132B]/90 p-3 shadow-2xl backdrop-blur-xl">
+          <div className="mx-auto w-full max-w-[390px] rounded-2xl border border-white/20 bg-[#0B132B]/90 p-3 shadow-2xl backdrop-blur-xl animate-[konnexyDrawerReveal_580ms_cubic-bezier(0.22,1,0.36,1)]">
             {!generatedSender ? (
               <form onSubmit={handleGeneratePersonalLink} className="space-y-2">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200">
@@ -406,6 +417,15 @@ export function InviteExperienceClient({
           </div>
         </div>
       )}
+
+      {/* Camada de VFX 60fps em primeiro plano (pointer-events-none) */}
+      <InviteCanvasFX
+        theme={invite.theme}
+        stage={stage}
+        lightsLit={lightsLit}
+        starFlight={starFlight}
+        giftBurst={giftBurst}
+      />
     </div>
   );
 
